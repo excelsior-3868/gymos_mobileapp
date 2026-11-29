@@ -1,0 +1,6 @@
+# Copy this file to android/key.properties (which is gitignored) and fill in your
+# upload keystore values before building a Play Store release (.aab).
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=upload
+storeFile=../upload-keystore.jks

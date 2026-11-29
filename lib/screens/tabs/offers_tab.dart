@@ -10,6 +10,7 @@ class OffersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
     final offers = gym.offers;
 
@@ -66,6 +67,7 @@ class _OfferCardState extends State<_OfferCard> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final offer = widget.offer;
     final badge = offer.daysLeft <= 1
         ? 'Last day!'
@@ -79,8 +81,8 @@ class _OfferCardState extends State<_OfferCard> {
           child: Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFE8590C), Color(0xFFF59F00)],
+              gradient: LinearGradient(
+                colors: [AppColors.flame, Color(0xFFF59F00)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -200,7 +202,7 @@ class _OfferCardState extends State<_OfferCard> {
                             decoration: BoxDecoration(
                               border: entry.key == 0
                                   ? null
-                                  : const Border(
+                                  : Border(
                                       top: BorderSide(color: AppColors.border),
                                     ),
                             ),
@@ -209,7 +211,7 @@ class _OfferCardState extends State<_OfferCard> {
                                 Expanded(
                                   child: Text(
                                     '${b.cycleLabel} plan',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.text,
@@ -228,7 +230,7 @@ class _OfferCardState extends State<_OfferCard> {
                     ),
                     const SizedBox(height: 16),
                     if (!offer.eligible)
-                      const Text(
+                      Text(
                         'This offer applies to membership renewals. Visit the front desk to get started.',
                         textAlign: TextAlign.center,
                         style: TextStyle(

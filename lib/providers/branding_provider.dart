@@ -69,8 +69,10 @@ class BrandingProvider extends ChangeNotifier {
           await StorageService.setString(_cacheKey, jsonEncode(res));
         }
         break;
-      } catch (_) {
+      } catch (e) {
         if (run != _runId) return;
+        // Never retry automatically on rate limits (429) or access denials (403).
+        if (e is ApiException && (e.status == 429 || e.status == 403)) break;
         if (attempt == delays.length) break;
         await Future.delayed(delays[attempt]);
         if (run != _runId) return;

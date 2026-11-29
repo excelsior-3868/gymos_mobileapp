@@ -34,12 +34,19 @@ class AppConfig {
   }
 
   static String get apiOrigin {
-    if (customOrigin != null && customOrigin!.isNotEmpty) {
+    if (!isProduction && customOrigin != null && customOrigin!.isNotEmpty) {
       return customOrigin!.replaceAll(RegExp(r'/+$'), '').replaceAll(RegExp(r'/api$'), '');
     }
     const envOrigin = String.fromEnvironment('API_ORIGIN');
     if (envOrigin.isNotEmpty) {
-      return envOrigin.replaceAll(RegExp(r'/+$'), '').replaceAll(RegExp(r'/api$'), '');
+      final cleaned = envOrigin.replaceAll(RegExp(r'/+$'), '').replaceAll(RegExp(r'/api$'), '');
+      if (isProduction && !cleaned.toLowerCase().startsWith('https://')) {
+        throw StateError('Production API_ORIGIN must use HTTPS.');
+      }
+      return cleaned;
+    }
+    if (isProduction) {
+      throw StateError('Production builds require an HTTPS API_ORIGIN.');
     }
     const useLocalhost = bool.fromEnvironment('USE_LOCALHOST', defaultValue: false);
     if (useLocalhost || kIsWeb) {
@@ -59,9 +66,31 @@ class AppConfig {
   static String? mediaUrl(String? path) {
     if (path == null || path.isEmpty) return null;
     if (path.startsWith(RegExp(r'https?://', caseSensitive: false))) {
+      if (isProduction && path.toLowerCase().startsWith('http://')) {
+        return 'https://${path.substring(7)}';
+      }
       return path;
     }
     final cleanPath = path.startsWith('/') ? path : '/$path';
     return '$apiOrigin$cleanPath';
+  }
+
+  /// Resolves an API-relative media path (e.g. "/media/exercises/foo.jpg") to
+  /// "$apiUrl$path" without duplicating "/api" if already present.
+  static String? apiMediaUrl(String? path) {
+    if (path == null) return null;
+    final trimmed = path.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith(RegExp(r'https?://', caseSensitive: false))) {
+      if (isProduction && trimmed.toLowerCase().startsWith('http://')) {
+        return 'https://${trimmed.substring(7)}';
+      }
+      return trimmed;
+    }
+    final cleanPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    if (cleanPath == '/api' || cleanPath.startsWith('/api/')) {
+      return '$apiOrigin$cleanPath';
+    }
+    return '$apiUrl$cleanPath';
   }
 }

@@ -63,7 +63,7 @@ class _ActivityTabState extends State<ActivityTab> {
                   children: [
                     Text(
                       monthTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: AppColors.text,
@@ -72,7 +72,7 @@ class _ActivityTabState extends State<ActivityTab> {
                     const SizedBox(height: 2),
                     Text(
                       '$visitsInMonth visit${visitsInMonth == 1 ? '' : 's'} logged',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -98,7 +98,7 @@ class _ActivityTabState extends State<ActivityTab> {
                     child: Center(
                       child: Text(
                         d,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textFaint,
@@ -170,7 +170,7 @@ class _ActivityTabState extends State<ActivityTab> {
             ),
 
           const SizedBox(height: 12),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 10),
 
           // Legend
@@ -179,13 +179,13 @@ class _ActivityTabState extends State<ActivityTab> {
               Container(
                 width: 10,
                 height: 10,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                 ),
               ),
               const SizedBox(width: 6),
-              const Text(
+              Text(
                 'Visited',
                 style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
@@ -200,7 +200,7 @@ class _ActivityTabState extends State<ActivityTab> {
                 ),
               ),
               const SizedBox(width: 6),
-              const Text(
+              Text(
                 'Today',
                 style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
@@ -234,6 +234,7 @@ class _ActivityTabState extends State<ActivityTab> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -276,8 +277,8 @@ class _ActivityTabState extends State<ActivityTab> {
                     icon: Icons.local_fire_department,
                     label: 'Day visit streak',
                     value: '${attendance?.streak ?? 0}',
-                    tint: const Color(0xFFE8590C),
-                    bg: const Color(0xFFFFEDE0),
+                    tint: AppColors.flame,
+                    bg: AppColors.flameSoft,
                   ),
                   const SizedBox(width: 10),
                   StatTile(
@@ -321,7 +322,7 @@ class _ActivityTabState extends State<ActivityTab> {
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           border: i > 0
-                              ? const Border(top: BorderSide(color: AppColors.border, width: 0.8))
+                              ? Border(top: BorderSide(color: AppColors.border, width: 0.8))
                               : null,
                         ),
                         child: Row(
@@ -338,7 +339,7 @@ class _ActivityTabState extends State<ActivityTab> {
                                 children: [
                                   Text(
                                     AppFormat.formatDayLabel(r.checkInTime),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.text,
@@ -346,7 +347,7 @@ class _ActivityTabState extends State<ActivityTab> {
                                   ),
                                   Text(
                                     '${AppFormat.formatTime(r.checkInTime)}${r.checkOutTime != null ? " – ${AppFormat.formatTime(r.checkOutTime)}" : ""}${r.method != null ? " · ${AppFormat.titleCase(r.method)}" : ""}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textMuted,
                                     ),
@@ -354,7 +355,7 @@ class _ActivityTabState extends State<ActivityTab> {
                                   if (r.reason != null && r.reason!.isNotEmpty)
                                     Text(
                                       r.reason!,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         color: AppColors.danger,
                                         fontWeight: FontWeight.w500,

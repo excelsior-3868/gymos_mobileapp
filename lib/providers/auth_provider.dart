@@ -13,6 +13,7 @@ class AuthProvider extends ChangeNotifier {
   bool _mustChangePassword = false;
   String? _savedRegistrationNumber;
   String? _sessionPassword;
+  String? _authNotice;
 
   bool _biometricSupported = false;
   bool _biometricAvailable = false;
@@ -29,6 +30,13 @@ class AuthProvider extends ChangeNotifier {
   bool get isSignedIn => _token != null && _token!.isNotEmpty;
   bool get mustChangePassword => _mustChangePassword;
   String? get savedRegistrationNumber => _savedRegistrationNumber;
+  String? get authNotice => _authNotice;
+
+  String? consumeAuthNotice() {
+    final msg = _authNotice;
+    _authNotice = null;
+    return msg;
+  }
 
   bool get biometricSupported => _biometricSupported;
   bool get biometricAvailable => _biometricAvailable;
@@ -57,6 +65,12 @@ class AuthProvider extends ChangeNotifier {
     ApiService.onUnauthorized = () {
       signOut(revoke: false);
     };
+    ApiService.onMustChangePassword = () {
+      requirePasswordChange();
+    };
+    ApiService.onAccountDisabled = (message) {
+      signOut(revoke: false, notice: message);
+    };
 
     final saved = await StorageService.getToken();
     final mustChange = await StorageService.getString(keyMustChange);
@@ -68,12 +82,25 @@ class AuthProvider extends ChangeNotifier {
     if (saved != null && saved.isNotEmpty) {
       _token = saved;
       ApiService.setToken(saved);
-      PushNotificationService.registerForMember();
+      // Do not make any other portal API calls (including FCM device-token registration)
+      // while the member still has a restricted default-password session.
+      if (!_mustChangePassword) {
+        PushNotificationService.registerForMember();
+      }
     }
 
     await _loadBiometricState();
 
     _isReady = true;
+    notifyListeners();
+  }
+
+  /// Called when any portal endpoint responds with 403 MUST_CHANGE_PASSWORD.
+  /// Moves the member straight to the forced change-password screen without logging out.
+  Future<void> requirePasswordChange() async {
+    if (_mustChangePassword) return;
+    _mustChangePassword = true;
+    await StorageService.setString(keyMustChange, 'true');
     notifyListeners();
   }
 
@@ -106,6 +133,7 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> login({
     required String registrationNumber,
     required String password,
+    Future<void> Function()? beforeNotify,
   }) async {
     final cleanReg = registrationNumber.trim().toUpperCase();
     final cleanPass = password.trim();
@@ -145,14 +173,16 @@ class AuthProvider extends ChangeNotifier {
 
     await StorageService.setString(keyMustChange, mustChange ? 'true' : 'false');
     await StorageService.setString(keyRegNumber, cleanReg);
-    await signIn(token);
+    await signIn(token, beforeNotify: mustChange ? null : beforeNotify);
 
     return mustChange;
   }
 
   /// Authenticates via biometrics and logs in using securely stored credentials.
   /// Returns true if login succeeded, false if the user cancelled the prompt.
-  Future<bool> loginWithBiometrics() async {
+  Future<bool> loginWithBiometrics({
+    Future<void> Function()? beforeNotify,
+  }) async {
     if (!_biometricAvailable || !_biometricEnabled) {
       throw ApiException('$_biometricLabel login is not set up.');
     }
@@ -176,6 +206,7 @@ class AuthProvider extends ChangeNotifier {
     await login(
       registrationNumber: creds.username,
       password: creds.password,
+      beforeNotify: beforeNotify,
     );
     return true;
   }
@@ -229,7 +260,8 @@ class AuthProvider extends ChangeNotifier {
       await StorageService.setBiometricEnabled(true);
       await StorageService.setBiometricPrompted(true);
       _savedRegistrationNumber = cleanUser;
-      _sessionPassword = cleanPass;
+      // Clear raw password from heap memory once securely persisted.
+      _sessionPassword = null;
       _biometricEnabled = true;
       _biometricPrompted = true;
       await StorageService.setString(keyRegNumber, cleanUser);
@@ -249,6 +281,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> dismissBiometricSetup() async {
     await StorageService.setBiometricPrompted(true);
     _biometricPrompted = true;
+    _sessionPassword = null;
     notifyListeners();
   }
 
@@ -264,7 +297,7 @@ class AuthProvider extends ChangeNotifier {
 
     _mustChangePassword = res['mustChangePassword'] == true;
     _sessionPassword = cleanNew;
-    await StorageService.setString(keyMustChange, 'false');
+    await StorageService.setString(keyMustChange, _mustChangePassword ? 'true' : 'false');
 
     if (_biometricEnabled && _savedRegistrationNumber != null && _savedRegistrationNumber!.isNotEmpty) {
       await StorageService.saveBiometricCredentials(
@@ -277,23 +310,43 @@ class AuthProvider extends ChangeNotifier {
     final newToken = res['token'];
     if (newToken is String && newToken.isNotEmpty) {
       await signIn(newToken);
+    } else {
+      if (!_mustChangePassword) {
+        PushNotificationService.registerForMember();
+      }
+      notifyListeners();
+    }
+  }
+
+  Future<void> signIn(
+    String token, {
+    Future<void> Function()? beforeNotify,
+  }) async {
+    _token = token;
+    _authNotice = null;
+    ApiService.setToken(token);
+    await StorageService.setToken(token);
+    if (!_mustChangePassword) {
+      PushNotificationService.registerForMember();
+      if (beforeNotify != null) {
+        try {
+          await beforeNotify();
+        } catch (_) {
+          // Never block login if initial home prefetch fails; Home can retry.
+        }
+      }
     }
     notifyListeners();
   }
 
-  Future<void> signIn(String token) async {
-    _token = token;
-    ApiService.setToken(token);
-    await StorageService.setToken(token);
-    PushNotificationService.registerForMember();
-    notifyListeners();
-  }
-
-  /// [revoke] asks the server to invalidate the session. Skipped when the server
-  /// already rejected the token (401), to avoid a pointless/looping call.
-  Future<void> signOut({bool revoke = true}) async {
+  /// [revoke] asks the server to invalidate the session across all devices.
+  /// Must ONLY be true when the user explicitly taps Logout — never on 401/403/errors.
+  Future<void> signOut({bool revoke = true, String? notice}) async {
+    final wasRestricted = _mustChangePassword;
     if (revoke && _token != null) {
-      await PushNotificationService.unregisterForMember();
+      if (!wasRestricted) {
+        await PushNotificationService.unregisterForMember();
+      }
       try {
         await ApiService.post('/portal/auth/logout', body: {});
       } catch (_) {
@@ -303,6 +356,7 @@ class AuthProvider extends ChangeNotifier {
     _token = null;
     _mustChangePassword = false;
     _sessionPassword = null;
+    _authNotice = notice;
     spotlightShownThisSession = false;
     ApiService.setToken(null);
     await StorageService.removeToken();

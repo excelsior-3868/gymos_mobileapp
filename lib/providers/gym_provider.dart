@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/config.dart';
+import '../services/exercise_image_cache.dart';
+import '../services/storage_service.dart';
+import '../services/workout_reminder_service.dart';
 
 class GymProvider extends ChangeNotifier {
   MeResponse? _me;
@@ -18,11 +21,14 @@ class GymProvider extends ChangeNotifier {
   List<Offer> _offers = [];
   List<FreezeRequest> _freezeRequests = [];
   NoticeboardResponse? _noticeboard;
+  BodyMetricsResponse? _bodyMetrics;
 
   bool _isLoadingFreeze = false;
   bool _isLoadingNoticeboard = false;
+  bool _isLoadingBodyMetrics = false;
   String? _freezeError;
   String? _noticeboardError;
+  String? _bodyMetricsError;
 
   bool _isLoadingMe = false;
   bool _isLoadingAttendance = false;
@@ -41,6 +47,61 @@ class GymProvider extends ChangeNotifier {
   String? _billingError;
   String? _notificationsError;
   String? _referralsError;
+
+  bool _workoutReminderEnabled = true;
+  int _workoutReminderHour = 7;
+  int _workoutReminderMinute = 0;
+  bool _workoutReminderPrefsLoaded = false;
+
+  bool get workoutReminderEnabled => _workoutReminderEnabled;
+  int get workoutReminderHour => _workoutReminderHour;
+  int get workoutReminderMinute => _workoutReminderMinute;
+  bool get hasWorkoutPlan =>
+      WorkoutReminderService.hasSchedulableWorkoutDays(_fitness?.workout);
+
+  Future<void> loadWorkoutReminderPrefs() async {
+    if (_workoutReminderPrefsLoaded) return;
+    _workoutReminderPrefsLoaded = true;
+    try {
+      _workoutReminderEnabled =
+          await StorageService.getWorkoutReminderEnabled();
+      final time = await StorageService.getWorkoutReminderTime();
+      _workoutReminderHour = time.hour;
+      _workoutReminderMinute = time.minute;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> setWorkoutReminderEnabled(bool enabled) async {
+    if (enabled) {
+      await WorkoutReminderService.requestPermissionIfNeeded();
+    }
+    _workoutReminderEnabled = enabled;
+    notifyListeners();
+    try {
+      await StorageService.setWorkoutReminderEnabled(enabled);
+    } catch (_) {}
+    await WorkoutReminderService.syncWithWorkout(
+      _fitness?.workout,
+      isFrozen: _me?.activeFreeze != null,
+    );
+  }
+
+  Future<void> setWorkoutReminderTime(int hour, int minute) async {
+    _workoutReminderHour = hour.clamp(0, 23);
+    _workoutReminderMinute = minute.clamp(0, 59);
+    notifyListeners();
+    try {
+      await StorageService.setWorkoutReminderTime(
+        _workoutReminderHour,
+        _workoutReminderMinute,
+      );
+    } catch (_) {}
+    await WorkoutReminderService.syncWithWorkout(
+      _fitness?.workout,
+      isFrozen: _me?.activeFreeze != null,
+    );
+  }
 
   MeResponse? get me => _me;
   AttendanceResponse? get attendance => _attendance;
@@ -64,10 +125,13 @@ class GymProvider extends ChangeNotifier {
   bool _isLoadingFreezePolicy = false;
   bool get isLoadingFreezePolicy => _isLoadingFreezePolicy;
   NoticeboardResponse? get noticeboard => _noticeboard;
+  BodyMetricsResponse? get bodyMetrics => _bodyMetrics;
   bool get isLoadingFreeze => _isLoadingFreeze;
   bool get isLoadingNoticeboard => _isLoadingNoticeboard;
+  bool get isLoadingBodyMetrics => _isLoadingBodyMetrics;
   String? get freezeError => _freezeError;
   String? get noticeboardError => _noticeboardError;
+  String? get bodyMetricsError => _bodyMetricsError;
 
   /// Latest Member of the Month regardless of age (used for Noticeboard history).
   MemberOfTheMonth? get latestMemberOfTheMonth =>
@@ -98,7 +162,15 @@ class GymProvider extends ChangeNotifier {
   String? get notificationsError => _notificationsError;
   String? get referralsError => _referralsError;
 
-  Future<void> fetchAll() async {
+  Future<void>? _fetchAllInFlight;
+
+  Future<void> fetchAll() {
+    return _fetchAllInFlight ??= _runFetchAll().whenComplete(() {
+      _fetchAllInFlight = null;
+    });
+  }
+
+  Future<void> _runFetchAll() async {
     await Future.wait([
       fetchMe(),
       fetchAttendance(),
@@ -113,6 +185,18 @@ class GymProvider extends ChangeNotifier {
       fetchFreezeRequests(),
       fetchFreezePolicy(),
     ]);
+  }
+
+  /// Preloads Home data right after authentication so the user transitions
+  /// directly from the Login button spinner into a populated Home screen
+  /// without seeing a second full-screen loading spinner.
+  Future<void> prefetchHome() async {
+    final allFuture = fetchAll();
+    try {
+      await allFuture.timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Remaining requests continue in the background.
+    }
   }
 
   /// Refreshes everything a freeze/award/event/notice push can affect.
@@ -258,6 +342,14 @@ class GymProvider extends ChangeNotifier {
           await _precacheAvatar(nextPhoto, forceReload: forceAvatarReload);
         }
         _me = nextMe;
+        if (_fitness != null) {
+          unawaited(
+            WorkoutReminderService.syncWithWorkout(
+              _fitness?.workout,
+              isFrozen: _me?.activeFreeze != null,
+            ),
+          );
+        }
       }
     } catch (e) {
       _meError = e.toString();
@@ -292,6 +384,14 @@ class GymProvider extends ChangeNotifier {
       final res = await ApiService.get('/portal/fitness');
       if (res != null) {
         _fitness = FitnessResponse.fromJson(res);
+        ExerciseImageCache.prefetchWorkout(_fitness?.workout);
+        await loadWorkoutReminderPrefs();
+        unawaited(
+          WorkoutReminderService.syncWithWorkout(
+            _fitness?.workout,
+            isFrozen: _me?.activeFreeze != null,
+          ),
+        );
       }
     } catch (e) {
       _fitnessError = e.toString();
@@ -341,8 +441,26 @@ class GymProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final res = await ApiService.get('/portal/notifications');
-      if (res is List) {
-        _notifications = res.map((e) => NotificationItem.fromJson(e)).toList();
+      final List<dynamic>? rawList = res is List
+          ? res
+          : (res is Map && res['notifications'] is List)
+              ? res['notifications'] as List
+              : null;
+      if (rawList != null) {
+        final items = rawList
+            .whereType<Map>()
+            .map((e) => NotificationItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        items.sort((a, b) {
+          final da = DateTime.tryParse(a.createdAt);
+          final db = DateTime.tryParse(b.createdAt);
+          if (da != null && db != null) {
+            final cmp = db.compareTo(da);
+            if (cmp != 0) return cmp;
+          }
+          return b.id.compareTo(a.id);
+        });
+        _notifications = items;
       }
     } catch (e) {
       _notificationsError = e.toString();
@@ -452,6 +570,84 @@ class GymProvider extends ChangeNotifier {
     await fetchMe();
   }
 
+  Future<void> fetchBodyMetrics() async {
+    _isLoadingBodyMetrics = true;
+    _bodyMetricsError = null;
+    notifyListeners();
+    try {
+      final res = await ApiService.get('/portal/body-metrics');
+      if (res is Map) {
+        _bodyMetrics = BodyMetricsResponse.fromJson(Map<String, dynamic>.from(res));
+      }
+    } catch (e) {
+      _bodyMetricsError = e.toString();
+    } finally {
+      _isLoadingBodyMetrics = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> updateBodyMetricsSettings({
+    double? heightCm,
+    double? targetWeightKg,
+  }) async {
+    await ApiService.put('/portal/body-metrics/settings', body: {
+      'heightCm': heightCm,
+      'targetWeightKg': targetWeightKg,
+    });
+    await fetchBodyMetrics();
+  }
+
+  Future<void> logBodyMetric({
+    required String recordedDate,
+    required double weightKg,
+    double? bodyFatPct,
+    double? waistCm,
+    double? chestCm,
+    double? armsCm,
+    String? note,
+  }) async {
+    final trimmedNote = note?.trim();
+    await ApiService.post('/portal/body-metrics', body: {
+      'recordedDate': recordedDate,
+      'weightKg': weightKg,
+      'bodyFatPct': bodyFatPct,
+      'waistCm': waistCm,
+      'chestCm': chestCm,
+      'armsCm': armsCm,
+      'note': (trimmedNote != null && trimmedNote.isNotEmpty) ? trimmedNote : null,
+    });
+    await fetchBodyMetrics();
+  }
+
+  Future<void> updateBodyMetric(
+    String id, {
+    required String recordedDate,
+    required double weightKg,
+    double? bodyFatPct,
+    double? waistCm,
+    double? chestCm,
+    double? armsCm,
+    String? note,
+  }) async {
+    final trimmedNote = note?.trim();
+    await ApiService.put('/portal/body-metrics/$id', body: {
+      'recordedDate': recordedDate,
+      'weightKg': weightKg,
+      'bodyFatPct': bodyFatPct,
+      'waistCm': waistCm,
+      'chestCm': chestCm,
+      'armsCm': armsCm,
+      'note': (trimmedNote != null && trimmedNote.isNotEmpty) ? trimmedNote : null,
+    });
+    await fetchBodyMetrics();
+  }
+
+  Future<void> deleteBodyMetric(String id) async {
+    await ApiService.delete('/portal/body-metrics/$id');
+    await fetchBodyMetrics();
+  }
+
   void clearData() {
     _me = null;
     _attendance = null;
@@ -466,6 +662,9 @@ class GymProvider extends ChangeNotifier {
     _freezeRequests = [];
     _freezePolicy = null;
     _noticeboard = null;
+    _bodyMetrics = null;
+    _bodyMetricsError = null;
+    unawaited(WorkoutReminderService.cancelAll());
     notifyListeners();
   }
 }

@@ -28,188 +28,12 @@ import '../../widgets/ui_components.dart';
   }
 }
 
-class NotificationsScreen extends StatefulWidget {
-  /// 0 = Notifications, 1 = Noticeboard (Member of the Month & gym notices history)
-  final int initialTab;
-
-  const NotificationsScreen({super.key, this.initialTab = 0});
-
-  @override
-  State<NotificationsScreen> createState() => _NotificationsScreenState();
-}
-
-class _NotificationsScreenState extends State<NotificationsScreen> {
-  late int _tab;
-
-  @override
-  void initState() {
-    super.initState();
-    _tab = widget.initialTab.clamp(0, 1);
-  }
-
-  Widget _buildSegmentButton({
-    required int index,
-    required IconData icon,
-    required String label,
-    int badgeCount = 0,
-    int flex = 1,
-  }) {
-    final selected = _tab == index;
-    return Expanded(
-      flex: flex,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (_tab != index) {
-            HapticFeedback.selectionClick();
-            setState(() => _tab = index);
-          }
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? AppColors.primary : AppColors.textMuted,
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected ? AppColors.primary : AppColors.textMuted,
-                    ),
-                  ),
-                ),
-              ),
-              if (badgeCount > 0) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    '$badgeCount',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _buildAwardHistory(GymProvider gym) {
-    final motm = gym.latestMemberOfTheMonth;
-    final awardNotifications = gym.notifications.where((n) => n.type == 'award').toList();
-
-    if (gym.isLoadingNoticeboard && motm == null && awardNotifications.isEmpty) {
-      return const [LoadingBlock()];
-    }
-
-    if (motm == null && awardNotifications.isEmpty) {
-      return const [
-        AppCard(
-          child: EmptyStateView(
-            icon: Icons.emoji_events_outlined,
-            title: 'No announcements yet',
-            message: 'Monthly award winners and past history will appear here.',
-          ),
-        ),
-      ];
-    }
-
-    return [
-      if (motm != null) ...[
-        MemberOfTheMonthCard(motm: motm),
-        const SizedBox(height: 18),
-      ],
-      if (awardNotifications.isNotEmpty) ...[
-        const SectionHeader(title: 'History', icon: Icons.history_rounded),
-        const SizedBox(height: 10),
-        for (final n in awardNotifications) ...[
-          AppCard(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const IconBubble(
-                  name: Icons.emoji_events_outlined,
-                  color: kGold,
-                  bg: kGoldSoft,
-                  size: 40,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        n.title,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        n.message,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          height: 1.4,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        AppFormat.timeAgo(n.createdAt),
-                        style: const TextStyle(fontSize: 11, color: AppColors.textFaint),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-      ],
-    ];
-  }
+class NotificationsScreen extends StatelessWidget {
+  const NotificationsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -221,10 +45,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       backgroundColor: AppColors.bg,
       body: RefreshIndicator(
         color: AppColors.primary,
-        onRefresh: () => Future.wait([
-          gym.fetchNotifications(),
-          gym.fetchNoticeboard(),
-        ]),
+        onRefresh: () => gym.fetchNotifications(),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, topPadding + 8, 16, bottomPadding + 24),
@@ -232,15 +53,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppHeader(
-                title: _tab == 0 ? 'Notifications' : 'Employee of the Month',
+                title: 'Notifications',
                 onBack: () => Navigator.pop(context),
-                right: _tab == 0 && unreadCount > 0
+                right: unreadCount > 0
                     ? GestureDetector(
                         onTap: () async {
                           HapticFeedback.lightImpact();
                           await gym.markAllNotificationsRead();
                         },
-                        child: const Text(
+                        child: Text(
                           'Mark all read',
                           style: TextStyle(
                             fontSize: 14,
@@ -251,38 +72,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       )
                     : null,
               ),
-              const SizedBox(height: 14),
-
-              // Segmented Switcher: Notifications | Employee of the Month
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceAlt,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Row(
-                  children: [
-                    _buildSegmentButton(
-                      index: 0,
-                      icon: Icons.notifications_none_rounded,
-                      label: 'Notifications',
-                      badgeCount: unreadCount,
-                      flex: 2,
-                    ),
-                    _buildSegmentButton(
-                      index: 1,
-                      icon: Icons.emoji_events_outlined,
-                      label: 'Employee of the Month',
-                      flex: 3,
-                    ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 16),
 
-              if (_tab == 1)
-                ..._buildAwardHistory(gym)
-              else if (gym.isLoadingNotifications && notifications.isEmpty)
+              if (gym.isLoadingNotifications && notifications.isEmpty)
                 const LoadingBlock()
               else if (gym.notificationsError != null && notifications.isEmpty)
                 ErrorStateView(
@@ -305,8 +97,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: AppCard(
-                      backgroundColor: isNew ? const Color(0xFFF7FAFE) : AppColors.surface,
-                      borderColor: isNew ? const Color(0xFFC9DDF2) : AppColors.border,
+                      backgroundColor: isNew ? AppColors.unreadBg : AppColors.surface,
+                      borderColor: isNew ? AppColors.unreadBorder : AppColors.border,
                       onTap: isNew
                           ? () async {
                               await gym.markNotificationRead(n.id);
@@ -331,7 +123,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     Expanded(
                                       child: Text(
                                         n.title,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.text,
@@ -343,7 +135,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       Container(
                                         width: 8,
                                         height: 8,
-                                        decoration: const BoxDecoration(
+                                        decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           color: AppColors.primary,
                                         ),
@@ -354,7 +146,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   n.message,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     height: 1.4,
                                     color: AppColors.text,
@@ -363,7 +155,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   AppFormat.timeAgo(n.createdAt),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: AppColors.textMuted,
                                   ),

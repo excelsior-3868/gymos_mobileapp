@@ -1,4 +1,6 @@
+export 'body_metrics_models.dart';
 export 'engagement_models.dart';
+import '../utils/format.dart';
 import 'engagement_models.dart';
 
 int _asInt(dynamic v) => v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0;
@@ -367,13 +369,130 @@ class AttendanceResponse {
 
   factory AttendanceResponse.fromJson(Map<String, dynamic> json) {
     final stats = json['stats'] as Map<String, dynamic>? ?? {};
+    final visitDates =
+        (json['visitDates'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
+    final serverStreak = stats['streak'] is int
+        ? stats['streak'] as int
+        : int.tryParse(stats['streak']?.toString() ?? '0') ?? 0;
+    final computedStreak = visitDates.isNotEmpty
+        ? calculateStreakExcludingSaturdays(visitDates)
+        : serverStreak;
+
     return AttendanceResponse(
-      streak: stats['streak'] is int ? stats['streak'] : int.tryParse(stats['streak']?.toString() ?? '0') ?? 0,
+      streak: computedStreak,
       thisMonth: stats['thisMonth'] is int ? stats['thisMonth'] : int.tryParse(stats['thisMonth']?.toString() ?? '0') ?? 0,
       totalLast120Days: stats['totalLast120Days'] is int ? stats['totalLast120Days'] : int.tryParse(stats['totalLast120Days']?.toString() ?? '0') ?? 0,
-      visitDates: (json['visitDates'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
+      visitDates: visitDates,
       recent: (json['recent'] as List<dynamic>?)?.map((e) => AttendanceRecord.fromJson(e)).toList() ?? [],
     );
+  }
+
+  /// Computes consecutive open-day visit streak ignoring Saturdays (gym holiday).
+  static int calculateStreakExcludingSaturdays(
+    Iterable<String> visitDates, {
+    DateTime? today,
+  }) {
+    final visited = <String>{};
+    for (final raw in visitDates) {
+      final s = raw.trim();
+      if (s.length >= 10) {
+        visited.add(s.substring(0, 10));
+      }
+    }
+    if (visited.isEmpty) return 0;
+
+    final ref = today ?? AppFormat.toNepalTime(DateTime.now());
+    DateTime cursor = DateTime.utc(ref.year, ref.month, ref.day);
+
+    String keyOf(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+
+    // Saturday is a holiday: skip it if today is Saturday.
+    if (cursor.weekday == DateTime.saturday) {
+      cursor = cursor.subtract(const Duration(days: 1));
+    } else if (!visited.contains(keyOf(cursor))) {
+      // Today is an open day and member hasn't checked in yet;
+      // check from the previous open day (skipping Saturday).
+      cursor = cursor.subtract(const Duration(days: 1));
+      if (cursor.weekday == DateTime.saturday) {
+        cursor = cursor.subtract(const Duration(days: 1));
+      }
+    }
+
+    int count = 0;
+    for (int guard = 0; guard < 366; guard++) {
+      if (cursor.weekday == DateTime.saturday) {
+        cursor = cursor.subtract(const Duration(days: 1));
+        continue;
+      }
+      if (!visited.contains(keyOf(cursor))) break;
+      count++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return count;
+  }
+}
+
+enum ExerciseMediaType { image, link }
+
+class ExerciseMedia {
+  final String id;
+  final ExerciseMediaType type;
+  final String url;
+  final String? label;
+
+  const ExerciseMedia({
+    required this.id,
+    required this.type,
+    required this.url,
+    this.label,
+  });
+
+  /// Defensively parses a single media entry; returns null for unknown types,
+  /// malformed entries, or missing/empty URLs.
+  static ExerciseMedia? tryParse(dynamic raw) {
+    if (raw is! Map) return null;
+    final rawType = raw['type']?.toString().trim().toLowerCase();
+    final ExerciseMediaType type;
+    if (rawType == 'image') {
+      type = ExerciseMediaType.image;
+    } else if (rawType == 'link') {
+      type = ExerciseMediaType.link;
+    } else {
+      return null;
+    }
+
+    final url = raw['url']?.toString().trim() ?? '';
+    if (url.isEmpty) return null;
+
+    if (type == ExerciseMediaType.link) {
+      final parsed = Uri.tryParse(url);
+      final scheme = parsed?.scheme.toLowerCase();
+      if (parsed == null ||
+          (scheme != 'http' && scheme != 'https') ||
+          parsed.host.isEmpty) {
+        return null;
+      }
+    }
+
+    final rawLabel = raw['label']?.toString().trim();
+    return ExerciseMedia(
+      id: raw['id']?.toString() ?? '',
+      type: type,
+      url: url,
+      label: (rawLabel != null && rawLabel.isNotEmpty) ? rawLabel : null,
+    );
+  }
+
+  /// Display text for links: explicit label if provided, otherwise domain name
+  /// (e.g. "youtube.com").
+  String get displayLabel {
+    if (label != null && label!.isNotEmpty) return label!;
+    final host = Uri.tryParse(url)?.host ?? '';
+    if (host.isEmpty) return url;
+    return host.replaceFirst(RegExp(r'^www\.', caseSensitive: false), '');
   }
 }
 
@@ -384,6 +503,7 @@ class RoutineExercise {
   final String reps;
   final int restSeconds;
   final String notes;
+  final List<ExerciseMedia> media;
 
   RoutineExercise({
     this.exerciseId,
@@ -392,9 +512,27 @@ class RoutineExercise {
     required this.reps,
     required this.restSeconds,
     required this.notes,
+    this.media = const [],
   });
 
+  List<ExerciseMedia> get images =>
+      media.where((m) => m.type == ExerciseMediaType.image).toList();
+
+  List<ExerciseMedia> get links =>
+      media.where((m) => m.type == ExerciseMediaType.link).toList();
+
   factory RoutineExercise.fromJson(Map<String, dynamic> json) {
+    final parsedMedia = <ExerciseMedia>[];
+    final rawMedia = json['media'];
+    if (rawMedia is List) {
+      for (final item in rawMedia) {
+        final mediaItem = ExerciseMedia.tryParse(item);
+        if (mediaItem != null) {
+          parsedMedia.add(mediaItem);
+        }
+      }
+    }
+
     return RoutineExercise(
       exerciseId: json['exerciseId']?.toString(),
       name: json['name'] ?? '',
@@ -402,6 +540,7 @@ class RoutineExercise {
       reps: json['reps']?.toString() ?? '10',
       restSeconds: json['restSeconds'] is int ? json['restSeconds'] : int.tryParse(json['restSeconds']?.toString() ?? '60') ?? 60,
       notes: json['notes'] ?? '',
+      media: parsedMedia,
     );
   }
 }

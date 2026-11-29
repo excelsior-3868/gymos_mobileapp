@@ -12,6 +12,8 @@ class PassScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+   Theme.of(context);
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
     final brand = Provider.of<BrandingProvider>(context);
     final topPadding = MediaQuery.of(context).padding.top;
@@ -70,11 +72,11 @@ class PassScreen extends StatelessWidget {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(AppRadius.xl),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.2),
+                              color: Colors.black.withValues(alpha: 0.2),
                               blurRadius: 24,
                               offset: const Offset(0, 10),
                             ),
@@ -92,7 +94,7 @@ class PassScreen extends StatelessWidget {
                                   const SizedBox(height: 12),
                                   Text(
                                     member.fullName,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 22,
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.text,
@@ -102,7 +104,7 @@ class PassScreen extends StatelessWidget {
                                   const SizedBox(height: 4),
                                   Text(
                                     'ID ${member.registrationNumber}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       color: AppColors.textMuted,
                                     ),
@@ -119,7 +121,7 @@ class PassScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 24),
 
-                                  // QR Code
+                                  // QR Code — always dark ink on crisp white so gate scanners read it in Dark Mode too.
                                   Container(
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
@@ -134,11 +136,11 @@ class PassScreen extends StatelessWidget {
                                       backgroundColor: Colors.white,
                                       eyeStyle: const QrEyeStyle(
                                         eyeShape: QrEyeShape.square,
-                                        color: AppColors.text,
+                                        color: Color(0xFF0B1B2E),
                                       ),
                                       dataModuleStyle: const QrDataModuleStyle(
                                         dataModuleShape: QrDataModuleShape.square,
-                                        color: AppColors.text,
+                                        color: Color(0xFF0B1B2E),
                                       ),
                                     ),
                                   ),
@@ -148,7 +150,7 @@ class PassScreen extends StatelessWidget {
                                     membership != null
                                         ? '${membership.package.name} · ${isValid ? "valid till" : "ended"} ${AppFormat.formatDate(membership.endDate)}'
                                         : 'Visit the front desk to join a plan',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
                                       color: AppColors.textMuted,
                                     ),

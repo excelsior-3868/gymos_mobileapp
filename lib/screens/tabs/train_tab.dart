@@ -7,7 +7,9 @@ import '../../providers/gym_provider.dart';
 import '../../services/storage_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
+import '../../widgets/exercise_media_widgets.dart';
 import '../../widgets/ui_components.dart';
+import '../sub_screens/workout_timer_screen.dart';
 
 class TrainTab extends StatefulWidget {
   const TrainTab({super.key});
@@ -20,6 +22,7 @@ class _TrainTabState extends State<TrainTab> {
   String _mode = 'workout';
   late String _selectedDay;
   Map<String, bool> _completedExercises = {};
+  int? _todaySessionSeconds;
 
   final List<({String key, String short})> _week = const [
     (key: 'monday', short: 'Mon'),
@@ -42,18 +45,78 @@ class _TrainTabState extends State<TrainTab> {
     return 'workout_done_${planId ?? "unknown"}_${AppFormat.todayKey()}';
   }
 
+  String _getSessionDurationKey(String? planId) {
+    return 'workout_duration_${planId ?? "unknown"}_${AppFormat.todayKey()}';
+  }
+
   Future<void> _loadChecklist() async {
     final gym = Provider.of<GymProvider>(context, listen: false);
     final planId = gym.fitness?.workout?.id;
     final key = _getChecklistKey(planId);
     final saved = await StorageService.getString(key);
-    if (saved != null) {
-      try {
-        final decoded = jsonDecode(saved) as Map<String, dynamic>;
-        setState(() {
+    final savedDuration = await StorageService.getString(_getSessionDurationKey(planId));
+    if (!mounted) return;
+    setState(() {
+      if (saved != null) {
+        try {
+          final decoded = jsonDecode(saved) as Map<String, dynamic>;
           _completedExercises = decoded.map((k, v) => MapEntry(k, v == true));
-        });
-      } catch (_) {}
+        } catch (_) {}
+      }
+      _todaySessionSeconds = int.tryParse(savedDuration ?? '');
+    });
+  }
+
+  Future<void> _openWorkoutTimer({
+    required WorkoutPlan workout,
+    required RoutineDay day,
+    required int startIndex,
+  }) async {
+    final completedIndices = <int>{};
+    for (final entry in _completedExercises.entries) {
+      if (entry.value) {
+        final idx = int.tryParse(entry.key);
+        if (idx != null) completedIndices.add(idx);
+      }
+    }
+
+    final result = await Navigator.push<WorkoutSessionResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WorkoutTimerScreen(
+          planName: workout.name,
+          dayLabel: day.label,
+          exercises: day.exercises,
+          initialExerciseIndex: startIndex,
+          initialCompletedIndices: completedIndices,
+        ),
+      ),
+    );
+
+    if (result == null || !mounted) return;
+
+    final nextCompleted = Map<String, bool>.from(_completedExercises);
+    for (final idx in result.completedExerciseIndices) {
+      nextCompleted[idx.toString()] = true;
+    }
+
+    final nextDuration = (_todaySessionSeconds ?? 0) + result.totalSeconds;
+    setState(() {
+      _completedExercises = nextCompleted;
+      if (result.totalSeconds > 0) {
+        _todaySessionSeconds = nextDuration;
+      }
+    });
+
+    await StorageService.setString(
+      _getChecklistKey(workout.id),
+      jsonEncode(nextCompleted),
+    );
+    if (result.totalSeconds > 0) {
+      await StorageService.setString(
+        _getSessionDurationKey(workout.id),
+        nextDuration.toString(),
+      );
     }
   }
 
@@ -78,6 +141,7 @@ class _TrainTabState extends State<TrainTab> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -123,10 +187,17 @@ class _TrainTabState extends State<TrainTab> {
               ),
               const SizedBox(height: 20),
 
-              if (_mode == 'workout')
-                _buildWorkoutView(workout, routine, todayDayKey)
-              else
-                _buildDietView(diet),
+              SmoothTabContent(
+                child: _mode == 'workout'
+                    ? KeyedSubtree(
+                        key: const ValueKey('train_workout'),
+                        child: _buildWorkoutView(workout, routine, todayDayKey),
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey('train_diet'),
+                        child: _buildDietView(diet),
+                      ),
+              ),
             ],
           ),
         ),
@@ -155,7 +226,7 @@ class _TrainTabState extends State<TrainTab> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               colors: [AppColors.primaryDark, AppColors.primary],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -274,7 +345,7 @@ class _TrainTabState extends State<TrainTab> {
 
           // Day View
           if (dayData != null)
-            _buildDayView(dayData, workout.id, isToday)
+            _buildDayView(workout, dayData, isToday)
           else
             const AppCard(
               child: EmptyStateView(
@@ -302,7 +373,8 @@ class _TrainTabState extends State<TrainTab> {
     );
   }
 
-  Widget _buildDayView(RoutineDay day, String planId, bool isToday) {
+  Widget _buildDayView(WorkoutPlan workout, RoutineDay day, bool isToday) {
+    final planId = workout.id;
     if (day.isRestDay || day.exercises.isEmpty) {
       return const AppCard(
         child: EmptyStateView(
@@ -318,27 +390,40 @@ class _TrainTabState extends State<TrainTab> {
         ? day.exercises.asMap().entries.where((e) => _completedExercises[e.key.toString()] == true).length
         : 0;
 
+    int firstUnchecked = 0;
+    for (int i = 0; i < day.exercises.length; i++) {
+      if (_completedExercises[i.toString()] != true) {
+        firstUnchecked = i;
+        break;
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppCard(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        day.label.isNotEmpty ? day.label : 'Workout',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        '$total exercises',
-                        style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          day.label.isNotEmpty ? day.label : 'Workout',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          _todaySessionSeconds != null && isToday
+                              ? '$total exercises · ${WorkoutTimerUtils.formatDurationLabel(_todaySessionSeconds!)} tracked today'
+                              : '$total exercises',
+                          style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                        ),
+                      ],
+                    ),
                   ),
                   if (isToday)
                     AppBadge(
@@ -352,6 +437,20 @@ class _TrainTabState extends State<TrainTab> {
                 AppProgressBar(
                   value: total > 0 ? completedCount / total : 0,
                   color: completedCount == total ? AppColors.success : AppColors.primary,
+                ),
+                const SizedBox(height: 14),
+                AppButton(
+                  title: completedCount == 0
+                      ? 'Start workout timer'
+                      : completedCount == total
+                          ? 'Run workout timer again'
+                          : 'Continue workout timer',
+                  icon: Icons.play_arrow_rounded,
+                  onPress: () => _openWorkoutTimer(
+                    workout: workout,
+                    day: day,
+                    startIndex: completedCount == total ? 0 : firstUnchecked,
+                  ),
                 ),
               ],
             ],
@@ -367,8 +466,8 @@ class _TrainTabState extends State<TrainTab> {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: AppCard(
-              backgroundColor: isChecked ? const Color(0xFFF4FBF7) : AppColors.surface,
-              borderColor: isChecked ? const Color(0xFFCBEBD8) : AppColors.border,
+              backgroundColor: isChecked ? AppColors.successBg : AppColors.surface,
+              borderColor: isChecked ? AppColors.successBorder : AppColors.border,
               onTap: isToday ? () => _toggleExercise(i, planId) : null,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,7 +484,7 @@ class _TrainTabState extends State<TrainTab> {
                         ? const Icon(Icons.check, size: 18, color: Colors.white)
                         : Text(
                             '${i + 1}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: AppColors.primary,
@@ -397,14 +496,77 @@ class _TrainTabState extends State<TrainTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          ex.name,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: isChecked ? AppColors.textMuted : AppColors.text,
-                            decoration: isChecked ? TextDecoration.lineThrough : null,
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                ex.name,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: isChecked ? AppColors.textMuted : AppColors.text,
+                                  decoration: isChecked ? TextDecoration.lineThrough : null,
+                                ),
+                              ),
+                            ),
+                            if (ex.images.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              ExerciseViewButton(
+                                exerciseName: ex.name,
+                                images: ex.images,
+                              ),
+                            ],
+                            if (isToday) ...[
+                              const SizedBox(width: 8),
+                              Material(
+                                color: isChecked
+                                    ? AppColors.surfaceAlt
+                                    : AppColors.primarySoft,
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    _openWorkoutTimer(
+                                      workout: workout,
+                                      day: day,
+                                      startIndex: i,
+                                    );
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.play_arrow_rounded,
+                                          size: 15,
+                                          color: isChecked
+                                              ? AppColors.textMuted
+                                              : AppColors.primary,
+                                        ),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          isChecked ? 'Redo' : 'Start',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: isChecked
+                                                ? AppColors.textMuted
+                                                : AppColors.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -421,8 +583,12 @@ class _TrainTabState extends State<TrainTab> {
                           const SizedBox(height: 6),
                           Text(
                             ex.notes,
-                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                           ),
+                        ],
+                        if (ex.links.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          ExerciseLinkChips(links: ex.links),
                         ],
                       ],
                     ),
@@ -434,10 +600,10 @@ class _TrainTabState extends State<TrainTab> {
         }),
 
         if (isToday)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'Tap an exercise to tick it off.',
+              'Tap Start on any exercise for guided set & rest timing, or tap a card to tick it off.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
@@ -524,10 +690,10 @@ class _TrainTabState extends State<TrainTab> {
           AppCard(
             child: Row(
               children: [
-                const IconBubble(
+                IconBubble(
                   name: Icons.local_fire_department,
-                  color: Color(0xFFE8590C),
-                  bg: Color(0xFFFFEDE0),
+                  color: AppColors.flame,
+                  bg: AppColors.flameSoft,
                   size: 48,
                 ),
                 const SizedBox(width: 14),
@@ -536,13 +702,13 @@ class _TrainTabState extends State<TrainTab> {
                   children: [
                     Text(
                       '${diet.calories} kcal',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
                         color: AppColors.text,
                       ),
                     ),
-                    const Text(
+                    Text(
                       'Daily target',
                       style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                     ),
@@ -585,7 +751,7 @@ class _TrainTabState extends State<TrainTab> {
                           width: 7,
                           height: 7,
                           margin: const EdgeInsets.only(top: 6, right: 10),
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: AppColors.success,
                           ),
@@ -593,7 +759,7 @@ class _TrainTabState extends State<TrainTab> {
                         Expanded(
                           child: Text(
                             cleanLine,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               height: 1.45,
                               color: AppColors.text,
@@ -622,7 +788,7 @@ class _TrainTabState extends State<TrainTab> {
               Expanded(
                 child: Text(
                   meal.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppColors.text,
@@ -640,11 +806,11 @@ class _TrainTabState extends State<TrainTab> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.schedule, size: 12, color: AppColors.success),
+                      Icon(Icons.schedule, size: 12, color: AppColors.success),
                       const SizedBox(width: 4),
                       Text(
                         meal.time,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppColors.success,
@@ -668,7 +834,7 @@ class _TrainTabState extends State<TrainTab> {
                       width: 6,
                       height: 6,
                       margin: const EdgeInsets.only(top: 7, right: 10),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: AppColors.success,
                       ),
@@ -676,7 +842,7 @@ class _TrainTabState extends State<TrainTab> {
                     Expanded(
                       child: Text(
                         meal.items[i],
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           height: 1.4,
                           color: AppColors.text,
@@ -695,16 +861,16 @@ class _TrainTabState extends State<TrainTab> {
   Widget _buildDietTipsCard(List<String> tips) {
     return AppCard(
       backgroundColor: AppColors.warningSoft.withValues(alpha: 0.55),
-      borderColor: const Color(0xFFF6DDAA),
+      borderColor: AppColors.warningBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               IconBubble(
                 name: Icons.lightbulb_outline_rounded,
                 color: AppColors.warning,
-                bg: Color(0xFFFFE6B8),
+                bg: AppColors.warningSoftStrong,
                 size: 36,
               ),
               SizedBox(width: 10),
@@ -729,7 +895,7 @@ class _TrainTabState extends State<TrainTab> {
                     width: 6,
                     height: 6,
                     margin: const EdgeInsets.only(top: 7, right: 10),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: AppColors.warning,
                     ),
@@ -737,7 +903,7 @@ class _TrainTabState extends State<TrainTab> {
                   Expanded(
                     child: Text(
                       tips[i],
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         height: 1.45,
                         color: AppColors.text,
@@ -784,7 +950,7 @@ class _TrainTabState extends State<TrainTab> {
           const SizedBox(width: 4),
           Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.primary,

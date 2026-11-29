@@ -109,6 +109,7 @@ class _BiometricSetupSheetState extends State<BiometricSetupSheet> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final auth = Provider.of<AuthProvider>(context);
     final label = auth.biometricLabel;
     final isFace = label.toLowerCase().contains('face');
@@ -145,7 +146,7 @@ class _BiometricSetupSheetState extends State<BiometricSetupSheet> {
           Text(
             'Enable $label login',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: AppColors.text,
@@ -155,7 +156,7 @@ class _BiometricSetupSheetState extends State<BiometricSetupSheet> {
           Text(
             'Sign in faster and securely with $label instead of typing your password every time. You can change this anytime in Profile.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               height: 1.45,
               color: AppColors.textMuted,
@@ -173,14 +174,14 @@ class _BiometricSetupSheetState extends State<BiometricSetupSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.lock_outline, size: 20, color: AppColors.textFaint),
+                  Icon(Icons.lock_outline, size: 20, color: AppColors.textFaint),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
-                      style: const TextStyle(fontSize: 15, color: AppColors.text),
-                      decoration: const InputDecoration(
+                      style: TextStyle(fontSize: 15, color: AppColors.text),
+                      decoration: InputDecoration(
                         hintText: 'Confirm your password',
                         hintStyle: TextStyle(color: AppColors.textFaint),
                         border: InputBorder.none,
@@ -211,12 +212,12 @@ class _BiometricSetupSheetState extends State<BiometricSetupSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline, size: 18, color: AppColors.danger),
+                  Icon(Icons.error_outline, size: 18, color: AppColors.danger),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _error!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: AppColors.danger,
@@ -239,7 +240,7 @@ class _BiometricSetupSheetState extends State<BiometricSetupSheet> {
             onPressed: _isLoading ? null : () => Navigator.pop(context, false),
             child: Text(
               widget.isFirstTimePrompt ? 'Not now' : 'Cancel',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,

@@ -6,12 +6,13 @@ import '../services/config.dart';
 import '../utils/format.dart';
 import 'ui_components.dart';
 
-const Color kIndigo = Color(0xFF4F46E5);
-const Color kIndigoSoft = Color(0xFFE8E7FD);
-const Color kGold = Color(0xFFB7791F);
-const Color kGoldSoft = Color(0xFFFFF4D6);
-const Color kFreeze = Color(0xFF0891B2);
-const Color kFreezeSoft = Color(0xFFE0F5FA);
+Color get kIndigo => AppColors.isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5);
+Color get kIndigoSoft => AppColors.isDark ? const Color(0xFF211F47) : const Color(0xFFE8E7FD);
+Color get kGold => AppColors.isDark ? const Color(0xFFFBBF24) : const Color(0xFFB7791F);
+Color get kGoldSoft => AppColors.isDark ? const Color(0xFF332611) : const Color(0xFFFFF4D6);
+Color get kFreeze => AppColors.isDark ? const Color(0xFF22D3EE) : const Color(0xFF0891B2);
+Color get kFreezeSoft => AppColors.isDark ? const Color(0xFF0E2A35) : const Color(0xFFE0F5FA);
+Color get kFreezeBorder => AppColors.isDark ? const Color(0xFF184A5C) : const Color(0xFFB5E4EE);
 
 /// Visual identity for a notice category.
 ({IconData icon, Color color, Color bg, String label}) noticeCategoryStyle(String category) {
@@ -137,7 +138,7 @@ class MemberOfTheMonthCard extends StatelessWidget {
                   child: const Text(
                     "🎉 That's You! Claim your Gift Hamper at reception.",
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kGold),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFFB7791F)),
                   ),
                 ),
               ],
@@ -196,6 +197,7 @@ class NoticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final s = noticeCategoryStyle(notice.category);
     final hasDate = notice.eventDate != null && notice.eventDate!.isNotEmpty;
     final hasTime = notice.eventTime != null && notice.eventTime!.isNotEmpty;
@@ -206,7 +208,7 @@ class NoticeCard extends StatelessWidget {
           children: [
             Icon(icon, size: 13, color: AppColors.textMuted),
             const SizedBox(width: 4),
-            Flexible(child: Text(text, style: const TextStyle(fontSize: 12, color: AppColors.textMuted))),
+            Flexible(child: Text(text, style: TextStyle(fontSize: 12, color: AppColors.textMuted))),
           ],
         );
 
@@ -232,24 +234,20 @@ class NoticeCard extends StatelessWidget {
                       runSpacing: 4,
                       children: [
                         _Chip(text: s.label, fg: s.color, bg: s.bg),
-                        if (notice.isPinned) const _Chip(text: 'Pinned', icon: Icons.push_pin_outlined, fg: kGold, bg: kGoldSoft),
+                        if (notice.isPinned) _Chip(text: 'Pinned', icon: Icons.push_pin_outlined, fg: kGold, bg: kGoldSoft),
                         if (hasDate) _Chip(text: AppFormat.formatDateShort(notice.eventDate), icon: Icons.event, fg: kIndigo, bg: kIndigoSoft),
                       ],
                     ),
                   ),
                 Text(
                   notice.title,
-                  
-                  
                   style: TextStyle(fontSize: preview ? 14 : 16, fontWeight: FontWeight.w700, color: AppColors.text),
                 ),
                 const SizedBox(height: 3),
                 // Always plain Text: notice content is never parsed as HTML.
                 Text(
                   notice.content,
-                  
-                  
-                  style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
+                  style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
                 ),
                 if (hasDate || hasTime || hasLoc) ...[
                   const SizedBox(height: 8),
@@ -265,7 +263,7 @@ class NoticeCard extends StatelessWidget {
                 ],
                 if (!preview && notice.createdAt.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(AppFormat.timeAgo(notice.createdAt), style: const TextStyle(fontSize: 11, color: AppColors.textFaint)),
+                  Text(AppFormat.timeAgo(notice.createdAt), style: TextStyle(fontSize: 11, color: AppColors.textFaint)),
                 ],
               ],
             ),
@@ -366,23 +364,24 @@ class UpcomingFreezeBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return AppCard(
       onTap: onTap,
       backgroundColor: kFreezeSoft,
-      borderColor: const Color(0xFFB5E4EE),
+      borderColor: kFreezeBorder,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          const IconBubble(name: Icons.ac_unit, color: kFreeze, bg: Colors.white, size: 36),
+          IconBubble(name: Icons.ac_unit, color: kFreeze, bg: AppColors.surface, size: 36),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               'Freeze scheduled (${freeze.freezeDays} days): '
               '${AppFormat.formatDate(freeze.startDate)} → ${AppFormat.formatDate(freeze.endDate)}',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text),
             ),
           ),
-          const Icon(Icons.chevron_right, color: kFreeze),
+          Icon(Icons.chevron_right, color: kFreeze),
         ],
       ),
     );

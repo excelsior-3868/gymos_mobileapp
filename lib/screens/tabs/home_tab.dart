@@ -31,12 +31,19 @@ class HomeTab extends StatelessWidget {
   void _openNotifications(BuildContext context) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
 
-  Widget _buildRecentNotification(BuildContext context, NotificationItem n) {
+  Widget _buildRecentNotification(BuildContext context, GymProvider gym, NotificationItem n) {
     final t = notificationTypeStyle(n.type);
     final isNew = n.status == 'unread';
     return AppCard(
       padding: const EdgeInsets.all(12),
-      onTap: () => _openNotifications(context),
+      backgroundColor: isNew ? AppColors.unreadBg : AppColors.surface,
+      borderColor: isNew ? AppColors.unreadBorder : AppColors.border,
+      onTap: () {
+        if (isNew) {
+          gym.markNotificationRead(n.id);
+        }
+        _openNotifications(context);
+      },
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -51,7 +58,13 @@ class HomeTab extends StatelessWidget {
                     Expanded(
                       child: Text(
                         n.title,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
                       ),
                     ),
                     if (isNew)
@@ -59,17 +72,29 @@ class HomeTab extends StatelessWidget {
                         width: 8,
                         height: 8,
                         margin: const EdgeInsets.only(left: 6),
-                        decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.primary),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primary,
+                        ),
                       ),
                   ],
                 ),
                 const SizedBox(height: 2),
                 Text(
                   n.message,
-                  style: const TextStyle(fontSize: 12.5, height: 1.35, color: AppColors.textMuted),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: AppColors.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                Text(AppFormat.timeAgo(n.createdAt), style: const TextStyle(fontSize: 11, color: AppColors.textFaint)),
+                Text(
+                  AppFormat.timeAgo(n.createdAt),
+                  style: TextStyle(fontSize: 11, color: AppColors.textFaint),
+                ),
               ],
             ),
           ),
@@ -78,8 +103,72 @@ class HomeTab extends StatelessWidget {
     );
   }
 
+  Widget _buildLatestNotificationsSection(BuildContext context, GymProvider gym) {
+    final latest = gym.notifications.take(3).toList();
+    if (gym.isLoadingNotifications && latest.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'Latest notifications',
+          icon: Icons.notifications_none_rounded,
+          action: 'View all',
+          onAction: () => _openNotifications(context),
+        ),
+        const SizedBox(height: 12),
+        if (latest.isEmpty)
+          AppCard(
+            onTap: () => _openNotifications(context),
+            child: Row(
+              children: [
+                IconBubble(
+                  name: Icons.notifications_off_outlined,
+                  color: AppColors.textMuted,
+                  bg: AppColors.surfaceAlt,
+                  size: 38,
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "You're all caught up",
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Your latest gym updates and reminders will appear here.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          for (int i = 0; i < latest.length; i++) ...[
+            _buildRecentNotification(context, gym, latest[i]),
+            if (i < latest.length - 1) const SizedBox(height: 8),
+          ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
 
     if (gym.isLoadingMe && gym.me == null) {
@@ -147,8 +236,11 @@ class HomeTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
               ],
-              for (final offer in gym.offers.where((o) => o.type == "renewal_bonus")) ...[
-                _buildOfferBanner(context, offer),
+              if (gym.offers.isNotEmpty) ...[
+                _OfferCarousel(
+                  offers: gym.offers,
+                  onTapOffer: onNavigateToOffers,
+                ),
                 const SizedBox(height: 12),
               ],
 
@@ -194,7 +286,7 @@ class HomeTab extends StatelessWidget {
               if (due > 0) ...[
                 AppCard(
                   backgroundColor: AppColors.warningSoft,
-                  borderColor: const Color(0xFFF6DDAA),
+                  borderColor: AppColors.warningBorder,
                   onTap: () {
                     Navigator.push(
                       context,
@@ -203,10 +295,10 @@ class HomeTab extends StatelessWidget {
                   },
                   child: Row(
                     children: [
-                      const IconBubble(
+                      IconBubble(
                         name: Icons.receipt_long_outlined,
                         color: AppColors.warning,
-                        bg: Color(0xFFFFE6B8),
+                        bg: AppColors.warningSoftStrong,
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -215,13 +307,13 @@ class HomeTab extends StatelessWidget {
                           children: [
                             Text(
                               '${AppFormat.money(due)} outstanding',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.text,
                               ),
                             ),
-                            const Text(
+                            Text(
                               'Tap to review your unpaid invoices.',
                               style: TextStyle(
                                 fontSize: 12,
@@ -231,7 +323,7 @@ class HomeTab extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right, color: AppColors.warning),
+                      Icon(Icons.chevron_right, color: AppColors.warning),
                     ],
                   ),
                 ),
@@ -247,8 +339,8 @@ class HomeTab extends StatelessWidget {
                     icon: Icons.local_fire_department,
                     label: 'Day visit streak',
                     value: '${gym.attendance?.streak ?? 0}',
-                    tint: const Color(0xFFE8590C),
-                    bg: const Color(0xFFFFEDE0),
+                    tint: AppColors.flame,
+                    bg: AppColors.flameSoft,
                   ),
                   const SizedBox(width: 10),
                   StatTile(
@@ -286,7 +378,7 @@ class HomeTab extends StatelessWidget {
                                       children: [
                                         Text(
                                           todayRoutine.label.isNotEmpty ? todayRoutine.label : gym.fitness!.workout!.name,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w600,
                                             color: AppColors.text,
@@ -294,7 +386,7 @@ class HomeTab extends StatelessWidget {
                                         ),
                                         Text(
                                           '${todayRoutine.exercises.length} exercises · ${gym.fitness!.workout!.name}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 13,
                                             color: AppColors.textMuted,
                                           ),
@@ -305,7 +397,7 @@ class HomeTab extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 12),
-                              const Divider(height: 1, color: AppColors.border),
+                              Divider(height: 1, color: AppColors.border),
                               const SizedBox(height: 4),
                               for (final e in todayRoutine.exercises.take(4).toList().asMap().entries)
                                 Padding(
@@ -316,13 +408,13 @@ class HomeTab extends StatelessWidget {
                                         width: 22,
                                         height: 22,
                                         alignment: Alignment.center,
-                                        decoration: const BoxDecoration(
+                                        decoration: BoxDecoration(
                                           color: AppColors.primarySoft,
                                           shape: BoxShape.circle,
                                         ),
                                         child: Text(
                                           '${e.key + 1}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
                                             color: AppColors.primary,
@@ -335,7 +427,7 @@ class HomeTab extends StatelessWidget {
                                           e.value.name,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w500,
                                             color: AppColors.text,
@@ -344,7 +436,7 @@ class HomeTab extends StatelessWidget {
                                       ),
                                       Text(
                                         '${e.value.sets} × ${e.value.reps}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.textMuted,
@@ -358,7 +450,7 @@ class HomeTab extends StatelessWidget {
                                   padding: const EdgeInsets.only(top: 4),
                                   child: Text(
                                     '+${todayRoutine.exercises.length - 4} more exercises',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.primary,
@@ -367,7 +459,7 @@ class HomeTab extends StatelessWidget {
                                 ),
                             ],
                           )
-                        : const Row(
+                        : Row(
                             children: [
                               IconBubble(
                                 name: Icons.coffee_outlined,
@@ -399,7 +491,7 @@ class HomeTab extends StatelessWidget {
                               ),
                             ],
                           )
-                    : const Row(
+                    : Row(
                         children: [
                           IconBubble(
                             name: Icons.assignment_outlined,
@@ -435,21 +527,9 @@ class HomeTab extends StatelessWidget {
               const SizedBox(height: 24),
               ],
 
-              // Recent Notifications (latest 5 + View all)
-              if (gym.notifications.isNotEmpty) ...[
-                SectionHeader(
-                  title: 'Recent notifications',
-                  icon: Icons.notifications_none_rounded,
-                  action: 'View all',
-                  onAction: () => _openNotifications(context),
-                ),
-                const SizedBox(height: 12),
-                for (final n in gym.notifications.take(5)) ...[
-                  _buildRecentNotification(context, n),
-                  const SizedBox(height: 8),
-                ],
-                const SizedBox(height: 12),
-              ],
+              // Latest Notifications (top 3 + View all)
+              _buildLatestNotificationsSection(context, gym),
+              const SizedBox(height: 24),
 
               // Active Add-on Services
               if (activeServices.isNotEmpty) ...[
@@ -507,7 +587,7 @@ class HomeTab extends StatelessWidget {
                       children: [
                         Text(
                           AppFormat.greeting(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: AppColors.textMuted,
@@ -519,7 +599,7 @@ class HomeTab extends StatelessWidget {
                           displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
                             color: AppColors.text,
@@ -538,14 +618,14 @@ class HomeTab extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.badge_outlined, size: 12, color: AppColors.primary),
+                              Icon(Icons.badge_outlined, size: 12, color: AppColors.primary),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
                                   member.registrationNumber,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.primary,
@@ -595,7 +675,7 @@ class HomeTab extends StatelessWidget {
                     ],
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(
+                  child: Icon(
                     Icons.notifications_none_rounded,
                     size: 24,
                     color: AppColors.text,
@@ -633,71 +713,13 @@ class HomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildOfferBanner(BuildContext context, Offer offer) {
-    final badge = offer.daysLeft <= 1 ? 'Last day!' : '${offer.daysLeft}d left';
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        onTap: onNavigateToOffers,
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFE8590C), Color(0xFFF59F00)],
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.local_offer, color: Colors.white, size: 18),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      offer.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Tap to see details',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.95)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(badge, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildTodayCheckIn() {
     return Row(
       children: [
         Container(
           width: 22,
           height: 22,
-          decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.success),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.success),
           child: const Icon(Icons.check, size: 14, color: Colors.white),
         ),
         const SizedBox(width: 8),
@@ -716,7 +738,7 @@ class HomeTab extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             colors: [AppColors.primaryDark, AppColors.primary],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -930,7 +952,7 @@ class HomeTab extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AppColors.text,
@@ -941,4 +963,183 @@ class HomeTab extends StatelessWidget {
     );
   }
 
+}
+
+class _OfferCarousel extends StatefulWidget {
+  final List<Offer> offers;
+  final VoidCallback onTapOffer;
+
+  const _OfferCarousel({
+    required this.offers,
+    required this.onTapOffer,
+  });
+
+  @override
+  State<_OfferCarousel> createState() => _OfferCarouselState();
+}
+
+class _OfferCarouselState extends State<_OfferCarousel> {
+  final ScrollController _scrollController = ScrollController();
+  int _activeIndex = 0;
+  double _lastStep = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients || _lastStep <= 0) return;
+    final maxExtent = _scrollController.position.maxScrollExtent;
+    final offset = _scrollController.offset.clamp(0.0, maxExtent);
+    final idx = (maxExtent > 0 && offset >= maxExtent - 4)
+        ? widget.offers.length - 1
+        : (offset / _lastStep).round().clamp(0, widget.offers.length - 1);
+    if (idx != _activeIndex) {
+      setState(() => _activeIndex = idx);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildOfferCard(Offer offer) {
+    final badge = offer.daysLeft <= 1 ? 'Last day!' : '${offer.daysLeft}d left';
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onTapOffer();
+        },
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [AppColors.flame, Color(0xFFF59F00)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.local_offer, color: Colors.white, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      offer.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Tap to see details',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white.withValues(alpha: 0.95),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  badge,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Theme.of(context);
+    final offers = widget.offers;
+    if (offers.length == 1) {
+      return _buildOfferCard(offers.first);
+    }
+
+    const gap = 10.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth = (constraints.maxWidth * 0.86).clamp(220.0, constraints.maxWidth);
+        _lastStep = cardWidth + gap;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SingleChildScrollView(
+              controller: _scrollController,
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              clipBehavior: Clip.none,
+              child: Row(
+                children: [
+                  for (int i = 0; i < offers.length; i++) ...[
+                    SizedBox(
+                      width: cardWidth,
+                      child: _buildOfferCard(offers[i]),
+                    ),
+                    if (i < offers.length - 1) const SizedBox(width: gap),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (int i = 0; i < offers.length; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: i == _activeIndex ? 16 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: i == _activeIndex
+                          ? AppColors.flame
+                          : AppColors.border,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

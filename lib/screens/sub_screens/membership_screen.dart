@@ -27,6 +27,7 @@ class MembershipScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -88,7 +89,7 @@ class MembershipScreen extends StatelessWidget {
                                 ),
                                 Text(
                                   '${_cycleLabel(current.package.durationDays, current.package.billingCycle)} plan',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     color: AppColors.textMuted,
                                   ),
@@ -110,7 +111,7 @@ class MembershipScreen extends StatelessWidget {
                                   current.daysLeft == 0
                                       ? 'Expires today'
                                       : '${current.daysLeft} day${current.daysLeft == 1 ? '' : 's'} left',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textMuted,
@@ -138,11 +139,11 @@ class MembershipScreen extends StatelessWidget {
                         children: [
                           Text(
                             AppFormat.formatDate(current.startDate),
-                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                           ),
                           Text(
                             AppFormat.formatDate(current.endDate),
-                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                           ),
                         ],
                       ),
@@ -188,19 +189,19 @@ class MembershipScreen extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.ac_unit, size: 20, color: kFreeze),
+                              Icon(Icons.ac_unit, size: 20, color: kFreeze),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Membership Frozen',
                                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text),
                                     ),
                                     Text(
                                       'Paused till ${AppFormat.formatDate(activeFreeze?.endDate)} · Expiry extended to ${AppFormat.formatDate(current.endDate)}',
-                                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                      style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                                     ),
                                   ],
                                 ),
@@ -228,7 +229,7 @@ class MembershipScreen extends StatelessWidget {
                             color: AppColors.warningSoft,
                             borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
                               Icon(Icons.info_outline, size: 20, color: AppColors.warning),
                               SizedBox(width: 10),
@@ -270,7 +271,7 @@ class MembershipScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           border: i > 0
-                              ? const Border(top: BorderSide(color: AppColors.border, width: 0.8))
+                              ? Border(top: BorderSide(color: AppColors.border, width: 0.8))
                               : null,
                         ),
                         child: Row(
@@ -285,7 +286,7 @@ class MembershipScreen extends StatelessWidget {
                                   ),
                                   Text(
                                     '${AppFormat.formatDate(s.startDate)} → ${AppFormat.formatDate(s.endDate)}',
-                                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                                   ),
                                 ],
                               ),
@@ -333,14 +334,14 @@ class MembershipScreen extends StatelessWidget {
                                     ),
                                     Text(
                                       '${_cycleLabel(p.durationDays, p.billingCycle)}${p.sessionCount != null ? " · ${p.sessionCount} sessions" : ""}',
-                                      style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                                      style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                                     ),
                                   ],
                                 ),
                               ),
                               Text(
                                 AppFormat.money(p.price),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.primary,
@@ -352,7 +353,7 @@ class MembershipScreen extends StatelessWidget {
                             const SizedBox(height: 8),
                             Text(
                               p.description!,
-                              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                             ),
                           ],
                           if (p.includedServices.isNotEmpty) ...[
@@ -379,7 +380,7 @@ class MembershipScreen extends StatelessWidget {
                   );
                 }),
 
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
                 child: Text(
                   'Renewals and payments are completed at the front desk.',
@@ -404,7 +405,7 @@ class MembershipScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           border: i > 0
-                              ? const Border(top: BorderSide(color: AppColors.border, width: 0.8))
+                              ? Border(top: BorderSide(color: AppColors.border, width: 0.8))
                               : null,
                         ),
                         child: Row(
@@ -419,7 +420,7 @@ class MembershipScreen extends StatelessWidget {
                                   ),
                                   Text(
                                     '${AppFormat.formatDate(h.startDate)} → ${AppFormat.formatDate(h.endDate)}',
-                                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                                   ),
                                 ],
                               ),
@@ -459,7 +460,7 @@ class MembershipScreen extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
           ),
         ],
       ),

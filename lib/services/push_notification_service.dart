@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../firebase_options.dart';
+import '../theme/app_theme.dart';
 import 'api_service.dart';
 
 /// Top-level background message handler required by firebase_messaging.
@@ -29,10 +30,53 @@ class PushNotificationService {
   );
 
   static bool _initialized = false;
+  static bool _localInitialized = false;
   static Future<void>? _initFuture;
   static String? _currentToken;
   static bool _hasPendingTap = false;
   static Map<String, dynamic> _pendingTapData = const {};
+
+  /// Shared plugin instance so scheduled local reminders reuse the same tap handler.
+  static FlutterLocalNotificationsPlugin get localNotifications =>
+      _localNotifications;
+
+  /// Ensures local notifications are initialized (even if FCM is unavailable).
+  static Future<void> ensureLocalNotificationsInitialized() async {
+    if (_localInitialized) return;
+    const initSettings = InitializationSettings(
+      android: AndroidInitializationSettings('@drawable/ic_stat_fitmaxim'),
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
+    );
+    await _localNotifications.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: (r) =>
+          _handleTap(_decodePayload(r.payload)),
+    );
+
+    if (Platform.isAndroid) {
+      await _localNotifications
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(_androidChannel);
+    }
+
+    // Handle cold-start tap on a scheduled local notification (e.g. daily workout reminder).
+    final launchDetails =
+        await _localNotifications.getNotificationAppLaunchDetails();
+    if (launchDetails?.didNotificationLaunchApp == true) {
+      final data = _decodePayload(launchDetails?.notificationResponse?.payload);
+      if (data.isNotEmpty) {
+        _hasPendingTap = true;
+        _pendingTapData = data;
+      }
+    }
+
+    _localInitialized = true;
+  }
 
   /// Called when a push notification arrives while the app is in the foreground.
   static void Function(Map<String, dynamic> data)? onForegroundMessage;
@@ -70,25 +114,8 @@ class PushNotificationService {
           )
           .timeout(const Duration(seconds: 5));
 
-      // Initialize local notifications for Android foreground display & tap handling.
-      const initSettings = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
-      );
-      await _localNotifications.initialize(
-        initSettings,
-        onDidReceiveNotificationResponse: (r) => _handleTap(_decodePayload(r.payload)),
-      );
-
-      if (Platform.isAndroid) {
-        await _localNotifications
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-            ?.createNotificationChannel(_androidChannel);
-      }
+      // Initialize local notifications for Android foreground display, scheduled reminders & tap handling.
+      await ensureLocalNotificationsInitialized();
 
       // Foreground messages
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
@@ -114,13 +141,17 @@ class PushNotificationService {
       // Keep backend updated when FCM rotates the device token
       FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
         _currentToken = newToken;
-        debugPrint('[FCM] Token refreshed: $newToken');
+        if (kDebugMode) {
+          debugPrint('[FCM] Token refreshed.');
+        }
         _syncTokenToBackend(newToken);
       });
 
       _initialized = true;
     } catch (e) {
-      debugPrint('[FCM] Initialization skipped: $e');
+      if (kDebugMode) {
+        debugPrint('[FCM] Initialization skipped: $e');
+      }
     }
   }
 
@@ -166,14 +197,21 @@ class PushNotificationService {
           channelDescription: _androidChannel.description,
           importance: Importance.high,
           priority: Priority.high,
+          icon: '@drawable/ic_stat_fitmaxim',
+          color: AppColors.primary,
+          largeIcon: const DrawableResourceAndroidBitmap('ic_notif_large'),
+          subText: 'FitMaxim',
           // Show the whole message (expanded) instead of a single truncated line.
           styleInformation: BigTextStyleInformation(
             notif.body ?? '',
             contentTitle: notif.title ?? 'FitMaxim',
+            summaryText: 'FitMaxim',
           ),
         ),
         iOS: const DarwinNotificationDetails(
           presentAlert: true,
+          presentBanner: true,
+          presentList: true,
           presentBadge: true,
           presentSound: true,
         ),
@@ -196,14 +234,16 @@ class PushNotificationService {
         sound: true,
       );
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        debugPrint('[FCM] Notification permission denied by user.');
+        if (kDebugMode) {
+          debugPrint('[FCM] Notification permission denied by user.');
+        }
         return;
       }
 
       // On iOS, APNs token is required before FCM can vend a token on physical devices.
       if (Platform.isIOS) {
         final apnsToken = await FirebaseMessaging.instance.getAPNSToken();
-        if (apnsToken == null) {
+        if (apnsToken == null && kDebugMode) {
           debugPrint('[FCM] APNs token not yet available (expected on iOS Simulator without APNs).');
         }
       }
@@ -211,11 +251,15 @@ class PushNotificationService {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.isNotEmpty) {
         _currentToken = token;
-        debugPrint('[FCM] Device token: $token');
+        if (kDebugMode) {
+          debugPrint('[FCM] Device token acquired (${token.length} chars).');
+        }
         await _syncTokenToBackend(token);
       }
     } catch (e) {
-      debugPrint('[FCM] Could not register device token: $e');
+      if (kDebugMode) {
+        debugPrint('[FCM] Could not register device token: $e');
+      }
     }
   }
 

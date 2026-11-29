@@ -10,13 +10,15 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/biometric_setup_sheet.dart';
 import '../widgets/engagement_widgets.dart';
+import 'sub_screens/employee_of_the_month_screen.dart';
 import 'sub_screens/freeze_request_screen.dart';
 import 'sub_screens/membership_screen.dart';
 import 'sub_screens/notifications_screen.dart';
+import 'sub_screens/profile_screen.dart';
 import 'tabs/activity_tab.dart';
 import 'tabs/home_tab.dart';
+import 'tabs/menu_tab.dart';
 import 'tabs/offers_tab.dart';
-import 'tabs/profile_tab.dart';
 import 'tabs/train_tab.dart';
 
 class MainNavigation extends StatefulWidget {
@@ -34,8 +36,11 @@ class _MainNavigationState extends State<MainNavigation> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final gym = Provider.of<GymProvider>(context, listen: false);
-      gym.fetchAll();
+      if (gym.me == null && !gym.isLoadingMe) {
+        gym.fetchAll();
+      }
       _runLoginPrompts();
 
       PushNotificationService.onForegroundMessage = (data) {
@@ -59,9 +64,14 @@ class _MainNavigationState extends State<MainNavigation> {
 
   void _routeFromPush(Map<String, dynamic> data) {
     final screen = data['screen']?.toString();
+    if (screen == 'train') {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      _onTabSelected(1);
+      return;
+    }
     final Widget target;
     if (screen == 'noticeboard') {
-      target = const NotificationsScreen(initialTab: 1);
+      target = const EmployeeOfTheMonthScreen();
     } else if (screen == 'membership') {
       target = data['freezeRequestId'] != null ? const FreezeRequestScreen() : const MembershipScreen();
     } else {
@@ -109,7 +119,7 @@ class _MainNavigationState extends State<MainNavigation> {
         if (!mounted) return;
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const NotificationsScreen(initialTab: 1)),
+          MaterialPageRoute(builder: (_) => const EmployeeOfTheMonthScreen()),
         );
       },
     );
@@ -152,18 +162,23 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+   Theme.of(context);
+    Theme.of(context);
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     final screens = [
       HomeTab(
         onNavigateToTrain: () => _onTabSelected(1),
         onNavigateToOffers: () => _onTabSelected(2),
-        onNavigateToProfile: () => _onTabSelected(4),
+        onNavigateToProfile: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ProfileScreen()),
+        ),
       ),
       const TrainTab(),
       const OffersTab(),
       const ActivityTab(),
-      const ProfileTab(),
+      const MenuTab(),
     ];
 
     return Scaffold(
@@ -172,7 +187,7 @@ class _MainNavigationState extends State<MainNavigation> {
         children: screens,
       ),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surface,
           border: Border(top: BorderSide(color: AppColors.border, width: 0.8)),
         ),
@@ -183,7 +198,7 @@ class _MainNavigationState extends State<MainNavigation> {
             _buildNavItem(1, Icons.fitness_center_outlined, Icons.fitness_center, 'Train & Diet'),
             _buildNavItem(2, Icons.local_offer_outlined, Icons.local_offer, 'Offers'),
             _buildNavItem(3, Icons.event_available_outlined, Icons.event_available, 'Check-ins'),
-            _buildNavItem(4, Icons.person_outline, Icons.person, 'Profile'),
+            _buildNavItem(4, Icons.menu_rounded, Icons.menu_rounded, 'More'),
           ],
         ),
       ),

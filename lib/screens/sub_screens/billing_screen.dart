@@ -31,6 +31,7 @@ class _BillingScreenState extends State<BillingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -83,7 +84,7 @@ class _BillingScreenState extends State<BillingScreen> {
                     IconBubble(
                       name: totalDue > 0 ? Icons.account_balance_wallet_outlined : Icons.done_all,
                       color: totalDue > 0 ? AppColors.warning : AppColors.success,
-                      bg: Colors.white.withOpacity(0.6),
+                      bg: AppColors.surface.withValues(alpha: 0.7),
                       size: 48,
                     ),
                     const SizedBox(width: 14),
@@ -93,7 +94,7 @@ class _BillingScreenState extends State<BillingScreen> {
                         children: [
                           Text(
                             totalDue > 0 ? 'Outstanding balance' : 'All settled',
-                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -101,7 +102,7 @@ class _BillingScreenState extends State<BillingScreen> {
                             style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                           ),
                           if (totalDue > 0)
-                            const Text(
+                            Text(
                               'Pay at the front desk or via eSewa / Khalti.',
                               style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                             ),
@@ -125,78 +126,85 @@ class _BillingScreenState extends State<BillingScreen> {
               const SizedBox(height: 16),
 
               // Content
-              if (_tab == 'invoices')
-                invoices.isEmpty
-                    ? const AppCard(
-                        child: EmptyStateView(
-                          icon: Icons.receipt_long_outlined,
-                          title: 'No invoices yet',
-                          message: 'Invoices from renewals and services will appear here.',
-                        ),
+              SmoothTabContent(
+                child: _tab == 'invoices'
+                    ? KeyedSubtree(
+                        key: const ValueKey('billing_invoices'),
+                        child: invoices.isEmpty
+                            ? const AppCard(
+                                child: EmptyStateView(
+                                  icon: Icons.receipt_long_outlined,
+                                  title: 'No invoices yet',
+                                  message: 'Invoices from renewals and services will appear here.',
+                                ),
+                              )
+                            : Column(
+                                children: invoices.map((inv) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _buildInvoiceCard(inv),
+                                )).toList(),
+                              ),
                       )
-                    : Column(
-                        children: invoices.map((inv) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildInvoiceCard(inv),
-                        )).toList(),
-                      )
-              else
-                payments.isEmpty
-                    ? const AppCard(
-                        child: EmptyStateView(
-                          icon: Icons.credit_card_outlined,
-                          title: 'No payments yet',
-                          message: 'Your payment receipts will appear here.',
-                        ),
-                      )
-                    : AppCard(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: payments.asMap().entries.map((entry) {
-                            final i = entry.key;
-                            final p = entry.value;
+                    : KeyedSubtree(
+                        key: const ValueKey('billing_payments'),
+                        child: payments.isEmpty
+                            ? const AppCard(
+                                child: EmptyStateView(
+                                  icon: Icons.credit_card_outlined,
+                                  title: 'No payments yet',
+                                  message: 'Your payment receipts will appear here.',
+                                ),
+                              )
+                            : AppCard(
+                                padding: EdgeInsets.zero,
+                                child: Column(
+                                  children: payments.asMap().entries.map((entry) {
+                                    final i = entry.key;
+                                    final p = entry.value;
 
-                            return Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                border: i > 0
-                                    ? const Border(top: BorderSide(color: AppColors.border, width: 0.8))
-                                    : null,
-                              ),
-                              child: Row(
-                                children: [
-                                  const IconBubble(
-                                    name: Icons.check_circle_outline,
-                                    color: AppColors.success,
-                                    bg: AppColors.successSoft,
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          AppFormat.money(p.amount),
-                                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                                        ),
-                                        Text(
-                                          '${AppFormat.titleCase(p.method)} · ${AppFormat.formatDateTime(p.createdAt)}',
-                                          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-                                        ),
-                                        if (p.transactionId != null && p.transactionId!.isNotEmpty)
-                                          Text(
-                                            'Ref ${p.transactionId}',
-                                            style: const TextStyle(fontSize: 11, color: AppColors.textFaint),
+                                    return Container(
+                                      padding: const EdgeInsets.all(16),
+                                      decoration: BoxDecoration(
+                                        border: i > 0
+                                            ? Border(top: BorderSide(color: AppColors.border, width: 0.8))
+                                            : null,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          IconBubble(
+                                            name: Icons.check_circle_outline,
+                                            color: AppColors.success,
+                                            bg: AppColors.successSoft,
                                           ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                                          const SizedBox(width: 14),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  AppFormat.money(p.amount),
+                                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                                ),
+                                                Text(
+                                                  '${AppFormat.titleCase(p.method)} · ${AppFormat.formatDateTime(p.createdAt)}',
+                                                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                                ),
+                                                if (p.transactionId != null && p.transactionId!.isNotEmpty)
+                                                  Text(
+                                                    'Ref ${p.transactionId}',
+                                                    style: TextStyle(fontSize: 11, color: AppColors.textFaint),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
                               ),
-                            );
-                          }).toList(),
-                        ),
                       ),
+              ),
             ],
           ),
         ),
@@ -233,7 +241,7 @@ class _BillingScreenState extends State<BillingScreen> {
                           ),
                           Text(
                             AppFormat.formatDate(inv.createdAt),
-                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                           ),
                         ],
                       ),
@@ -264,7 +272,7 @@ class _BillingScreenState extends State<BillingScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline, size: 16, color: AppColors.warning),
+                        Icon(Icons.error_outline, size: 16, color: AppColors.warning),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -290,7 +298,7 @@ class _BillingScreenState extends State<BillingScreen> {
 
           // Expanded items breakdown
           if (isExpanded) ...[
-            const Divider(color: AppColors.border, height: 16),
+            Divider(color: AppColors.border, height: 16),
             ...inv.items.map((it) => _buildInvoiceLine(it.description ?? 'Item', AppFormat.money(it.amount))),
             if ((double.tryParse(inv.discountAmount ?? '0') ?? 0) > 0)
               _buildInvoiceLine('Discount', '− ${AppFormat.money(inv.discountAmount)}', color: AppColors.success),

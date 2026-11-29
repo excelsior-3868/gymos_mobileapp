@@ -19,6 +19,7 @@ class ReferralsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -64,7 +65,7 @@ class ReferralsScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     colors: [AppColors.primaryDeep, AppColors.primary],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -129,7 +130,7 @@ class ReferralsScreen extends StatelessWidget {
                         ),
                         Text(
                           '${data.towardsNextReward}/${data.milestone}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: AppColors.primary,
@@ -147,7 +148,7 @@ class ReferralsScreen extends StatelessWidget {
                       remaining > 0
                           ? '$remaining more successful referral${remaining == 1 ? "" : "s"} to unlock your reward.'
                           : 'Reward unlocked! Ask the front desk to redeem it.',
-                      style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -162,13 +163,13 @@ class ReferralsScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: AppCard(
                         backgroundColor: AppColors.successSoft,
-                        borderColor: const Color(0xFFBFE8CF),
+                        borderColor: AppColors.successBorder,
                         child: Row(
                           children: [
                             IconBubble(
                               name: Icons.card_giftcard,
                               color: AppColors.success,
-                              bg: Colors.white.withOpacity(0.6),
+                              bg: AppColors.surface.withValues(alpha: 0.7),
                               size: 44,
                             ),
                             const SizedBox(width: 14),
@@ -178,14 +179,14 @@ class ReferralsScreen extends StatelessWidget {
                                 children: [
                                   Text(
                                     r.code,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 26,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 4,
                                       color: AppColors.text,
                                     ),
                                   ),
-                                  const Text(
+                                  Text(
                                     'Show this code at the front desk when renewing.',
                                     style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                                   ),
@@ -222,7 +223,7 @@ class ReferralsScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           border: i > 0
-                              ? const Border(top: BorderSide(color: AppColors.border, width: 0.8))
+                              ? Border(top: BorderSide(color: AppColors.border, width: 0.8))
                               : null,
                         ),
                         child: Row(
@@ -237,7 +238,7 @@ class ReferralsScreen extends StatelessWidget {
                                   ),
                                   Text(
                                     AppFormat.formatDate(r.createdAt),
-                                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                                   ),
                                 ],
                               ),

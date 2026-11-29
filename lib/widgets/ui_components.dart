@@ -43,6 +43,7 @@ class AppBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     Color bg;
     Color fg;
 
@@ -116,6 +117,7 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final border = Border.all(
       color: borderColor ?? AppColors.border,
       width: borderWidth ?? 1.0,
@@ -127,13 +129,15 @@ class AppCard extends StatelessWidget {
         color: backgroundColor ?? AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: border,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0B2A4A).withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: isDark
+            ? const []
+            : [
+                BoxShadow(
+                  color: const Color(0xFF0B2A4A).withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: child,
     );
@@ -178,13 +182,14 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     Color bg;
     Color fg;
     Color border = Colors.transparent;
 
     switch (variant) {
       case ButtonVariant.primary:
-        bg = AppColors.primary;
+        bg = AppColors.primaryButton;
         fg = Colors.white;
         break;
       case ButtonVariant.secondary:
@@ -202,7 +207,7 @@ class AppButton extends StatelessWidget {
         break;
       case ButtonVariant.light:
         bg = Colors.white;
-        fg = AppColors.primary;
+        fg = AppColors.brandBlue;
         break;
     }
 
@@ -266,25 +271,26 @@ class AppButton extends StatelessWidget {
 
 class AppProgressBar extends StatelessWidget {
   final double value;
-  final Color color;
-  final Color track;
+  final Color? color;
+  final Color? track;
   final double height;
 
   const AppProgressBar({
     super.key,
     required this.value,
-    this.color = AppColors.primary,
-    this.track = AppColors.surfaceAlt,
+    this.color,
+    this.track,
     this.height = 8,
   });
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final clamped = value.clamp(0.0, 1.0);
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: track,
+        color: track ?? AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(height),
       ),
       child: FractionallySizedBox(
@@ -292,7 +298,7 @@ class AppProgressBar extends StatelessWidget {
         widthFactor: clamped,
         child: Container(
           decoration: BoxDecoration(
-            color: color,
+            color: color ?? AppColors.primary,
             borderRadius: BorderRadius.circular(height),
           ),
         ),
@@ -320,6 +326,7 @@ class AppAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final photoUrl = AppConfig.mediaUrl(uri);
     final hasPhoto = photoUrl != null;
 
@@ -331,7 +338,7 @@ class AppAvatar extends StatelessWidget {
         color: ring ? null : AppColors.primarySoft,
         gradient: ring
             ? const LinearGradient(
-                colors: [AppColors.primaryDark, AppColors.primary],
+                colors: [AppColors.primaryDark, AppColors.brandBlue],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               )
@@ -356,7 +363,7 @@ class AppAvatar extends StatelessWidget {
     // Outer gradient ring + a thin background-coloured gap, so the photo "floats".
     return Container(
       padding: const EdgeInsets.all(2),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
           colors: [AppColors.accent, AppColors.primary],
@@ -366,7 +373,7 @@ class AppAvatar extends StatelessWidget {
       ),
       child: Container(
         padding: const EdgeInsets.all(2),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: AppColors.bg,
         ),
@@ -387,29 +394,30 @@ class AppAvatar extends StatelessWidget {
 
 class IconBubble extends StatelessWidget {
   final IconData name;
-  final Color color;
-  final Color bg;
+  final Color? color;
+  final Color? bg;
   final double size;
 
   const IconBubble({
     super.key,
     required this.name,
-    this.color = AppColors.primary,
-    this.bg = AppColors.primarySoft,
+    this.color,
+    this.bg,
     this.size = 40,
   });
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: bg,
+        color: bg ?? AppColors.primarySoft,
         borderRadius: BorderRadius.circular(size * 0.32),
       ),
       alignment: Alignment.center,
-      child: Icon(name, size: size * 0.5, color: color),
+      child: Icon(name, size: size * 0.5, color: color ?? AppColors.primary),
     );
   }
 }
@@ -454,7 +462,7 @@ class SectionHeader extends StatelessWidget {
             },
             child: Text(
               action!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: AppColors.primary,
@@ -480,6 +488,7 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -489,12 +498,12 @@ class AppHeader extends StatelessWidget {
               HapticFeedback.lightImpact();
               onBack();
             },
-            icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+            icon: Icon(Icons.arrow_back_ios_new, size: 20, color: AppColors.text),
             style: IconButton.styleFrom(
               backgroundColor: AppColors.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: AppColors.border),
               ),
             ),
           ),
@@ -502,7 +511,7 @@ class AppHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: AppColors.text,
@@ -521,20 +530,21 @@ class StatTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  final Color tint;
-  final Color bg;
+  final Color? tint;
+  final Color? bg;
 
   const StatTile({
     super.key,
     required this.icon,
     required this.label,
     required this.value,
-    this.tint = AppColors.primary,
-    this.bg = AppColors.primarySoft,
+    this.tint,
+    this.bg,
   });
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Expanded(
       child: AppCard(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -549,7 +559,7 @@ class StatTile extends StatelessWidget {
                 children: [
                   Text(
                     value,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       height: 1.1,
                       fontWeight: FontWeight.w700,
@@ -558,7 +568,7 @@ class StatTile extends StatelessWidget {
                   ),
                   Text(
                     label,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 11, color: AppColors.textMuted),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -590,6 +600,7 @@ class EmptyStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
@@ -600,7 +611,7 @@ class EmptyStateView extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
                 color: AppColors.text,
@@ -611,7 +622,7 @@ class EmptyStateView extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 message!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   color: AppColors.textMuted,
                 ),
@@ -661,6 +672,7 @@ class LoadingBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(40),
@@ -676,9 +688,10 @@ class AppDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Padding(
       padding: EdgeInsets.only(left: leftIndent),
-      child: const Divider(height: 1, thickness: 1, color: AppColors.border),
+      child: Divider(height: 1, thickness: 1, color: AppColors.border),
     );
   }
 }
@@ -687,74 +700,181 @@ class SegmentedPicker<T> extends StatelessWidget {
   final List<({T value, String label, IconData? icon})> options;
   final T selected;
   final ValueChanged<T> onSelected;
+  final Map<T, int>? badges;
 
   const SegmentedPicker({
     super.key,
     required this.options,
     required this.selected,
     required this.onSelected,
+    this.badges,
   });
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
+    final count = options.length;
+    if (count == 0) return const SizedBox.shrink();
+
+    final selectedIndex = options
+        .indexWhere((o) => o.value == selected)
+        .clamp(0, count - 1);
+    final alignX = count == 1 ? 0.0 : -1.0 + (2.0 * selectedIndex / (count - 1));
+
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-      child: Row(
-        children: options.map((opt) {
-          final isSelected = opt.value == selected;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onSelected(opt.value);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                height: 38,
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.surface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (opt.icon != null) ...[
-                      Icon(
-                        opt.icon,
-                        size: 17,
-                        color: isSelected ? AppColors.primary : AppColors.textMuted,
+      child: SizedBox(
+        height: 40,
+        child: Stack(
+          children: [
+            // Single sliding white pill indicator — never flickers or pops shadows.
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment(alignX, 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / count,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
                       ),
-                      const SizedBox(width: 6),
                     ],
-                    Text(
-                      opt.label,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                        color: isSelected ? AppColors.primary : AppColors.textMuted,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          );
-        }).toList(),
+            Row(
+              children: options.map((opt) {
+                final isSelected = opt.value == selected;
+                final badgeCount = badges?[opt.value] ?? 0;
+                final targetColor =
+                    isSelected ? AppColors.primary : AppColors.textMuted;
+
+                return Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (!isSelected) {
+                        HapticFeedback.selectionClick();
+                        onSelected(opt.value);
+                      }
+                    },
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: TweenAnimationBuilder<Color?>(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          tween: ColorTween(end: targetColor),
+                          builder: (_, color, _) {
+                            final fg = color ?? targetColor;
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (opt.icon != null) ...[
+                                  Icon(opt.icon, size: 16, color: fg),
+                                  const SizedBox(width: 6),
+                                ],
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      opt.label,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: fg,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (badgeCount > 0) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primarySoft,
+                                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                                    ),
+                                    child: Text(
+                                      '$badgeCount',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Top-aligned fade + height transition for segmented tab panels, avoiding
+/// abrupt 1-frame swaps and center-alignment jumps.
+class SmoothTabContent extends StatelessWidget {
+  final Widget child;
+  final Duration duration;
+
+  const SmoothTabContent({
+    super.key,
+    required this.child,
+    this.duration = const Duration(milliseconds: 220),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      clipBehavior: Clip.none,
+      child: AnimatedSwitcher(
+        duration: duration,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            ...previousChildren,
+            ?currentChild,
+          ],
+        ),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: child,
+        ),
+        child: child,
       ),
     );
   }
@@ -770,6 +890,7 @@ class ScreenTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -784,7 +905,7 @@ class ScreenTitle extends StatelessWidget {
           height: 4,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.pill),
-            gradient: const LinearGradient(colors: [AppColors.primary, AppColors.accent]),
+            gradient: LinearGradient(colors: [AppColors.primary, AppColors.accent]),
           ),
         ),
         if (subtitle != null) ...[
@@ -792,7 +913,7 @@ class ScreenTitle extends StatelessWidget {
           Text(
             subtitle!,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
           ),
         ],
       ],

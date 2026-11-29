@@ -1,24 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/branding_provider.dart';
 import '../../providers/gym_provider.dart';
+import '../../providers/theme_provider.dart';
+import '../../services/workout_reminder_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/biometric_setup_sheet.dart';
 import '../../widgets/ui_components.dart';
 import '../change_password_screen.dart';
 import '../sub_screens/billing_screen.dart';
-import '../sub_screens/edit_profile_screen.dart';
+import '../sub_screens/employee_of_the_month_screen.dart';
+import '../sub_screens/freeze_request_screen.dart';
 import '../sub_screens/membership_screen.dart';
 import '../sub_screens/notifications_screen.dart';
 import '../sub_screens/pass_screen.dart';
+import '../sub_screens/personal_tracker_screen.dart';
+import '../sub_screens/profile_screen.dart';
 import '../sub_screens/referrals_screen.dart';
 
-class ProfileTab extends StatelessWidget {
-  const ProfileTab({super.key});
+class MenuTab extends StatelessWidget {
+  const MenuTab({super.key});
 
   Future<void> _confirmLogout(BuildContext context, String gymName) async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
@@ -53,77 +57,48 @@ class ProfileTab extends StatelessWidget {
     }
   }
 
-  Future<void> _changePhoto(BuildContext context, bool hasPhoto) async {
-    final gym = Provider.of<GymProvider>(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take a photo'),
-              onTap: () => Navigator.pop(ctx, 'camera'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
-              onTap: () => Navigator.pop(ctx, 'gallery'),
-            ),
-            if (hasPhoto)
-              ListTile(
-                leading: const Icon(
-                  Icons.delete_outline,
-                  color: AppColors.danger,
-                ),
-                title: const Text(
-                  'Remove photo',
-                  style: TextStyle(color: AppColors.danger),
-                ),
-                onTap: () => Navigator.pop(ctx, 'remove'),
-              ),
-          ],
-        ),
-      ),
+  void _openProfile(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
     );
-    if (choice == null) return;
+  }
 
-    try {
-      if (choice == 'remove') {
-        await gym.removeProfilePhoto();
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Profile photo removed.')),
-        );
-        return;
-      }
-      final picked = await ImagePicker().pickImage(
-        source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
+  Future<void> _pickWorkoutReminderTime(
+    BuildContext context,
+    GymProvider gym,
+  ) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: gym.workoutReminderHour,
+        minute: gym.workoutReminderMinute,
+      ),
+      helpText: 'Daily workout reminder time',
+    );
+    if (picked == null || !context.mounted) return;
+    await gym.setWorkoutReminderTime(picked.hour, picked.minute);
+    if (!context.mounted) return;
+    final formatted =
+        WorkoutReminderService.formatTime(picked.hour, picked.minute);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Daily workout reminder set for $formatted.'),
+          duration: const Duration(seconds: 2),
+        ),
       );
-      if (picked == null) return;
-      final lower = picked.path.toLowerCase();
-      await gym.uploadProfilePhoto(
-        picked.path,
-        mime: lower.endsWith('.png') ? 'image/png' : 'image/jpeg',
-      );
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Profile photo updated.')),
-      );
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.toString())));
-    }
   }
 
   @override
   Widget build(BuildContext context) {
+   Theme.of(context);
+    Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
     final brand = Provider.of<BrandingProvider>(context);
     final auth = Provider.of<AuthProvider>(context);
+    final theme = Provider.of<ThemeProvider>(context);
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
@@ -163,94 +138,55 @@ class ProfileTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const ScreenTitle(
-                title: 'Profile',
-                subtitle: 'Your account and settings',
+                title: 'More',
+                subtitle: 'Quick access, settings & more',
               ),
               const SizedBox(height: 16),
 
-              // Profile Header Card
+              // Compact Profile Shortcut Card (tap avatar or card to open Profile)
               AppCard(
-                child: Column(
+                onTap: () => _openProfile(context),
+                child: Row(
                   children: [
-                    GestureDetector(
-                      onTap: () => _changePhoto(
-                        context,
-                        (member.photoUrl ?? '').isNotEmpty,
-                      ),
-                      child: Stack(
-                        clipBehavior: Clip.none,
+                    AppAvatar(
+                      name: member.fullName,
+                      uri: member.photoUrl,
+                      size: 54,
+                      ring: true,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          AppAvatar(
-                            name: member.fullName,
-                            uri: member.photoUrl,
-                            size: 96,
-                            ring: true,
+                          Text(
+                            member.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                            ),
                           ),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: AppColors.surface,
-                                  width: 2,
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.photo_camera,
-                                size: 15,
-                                color: Colors.white,
-                              ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'ID ${member.registrationNumber} · View profile',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textMuted,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      member.fullName,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      member.phone,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AppBadge(
-                          text: 'ID ${member.registrationNumber}',
-                          tone: BadgeTone.info,
-                          icon: Icons.badge_outlined,
-                        ),
-                        const SizedBox(width: 8),
-                        AppBadge(
-                          text: member.isActive == true ? 'Active' : 'Inactive',
-                          tone: member.isActive == true
-                              ? BadgeTone.success
-                              : BadgeTone.danger,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Member since ${AppFormat.formatDate(member.registrationDate)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: AppColors.textFaint,
                     ),
                   ],
                 ),
@@ -262,16 +198,6 @@ class ProfileTab extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(
                   children: [
-                    _buildRow(
-                      icon: Icons.qr_code_2_rounded,
-                      title: 'Gym pass',
-                      subtitle: 'Show your QR code at the gate',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const PassScreen()),
-                      ),
-                    ),
-                    const AppDivider(),
                     _buildRow(
                       icon: Icons.card_membership_outlined,
                       title: 'My membership',
@@ -302,18 +228,42 @@ class ProfileTab extends StatelessWidget {
                     ),
                     const AppDivider(),
                     _buildRow(
-                      icon: Icons.notifications_none_outlined,
-                      title: 'Notifications',
-                      right: me.unreadNotifications > 0
-                          ? AppBadge(
-                              text: '${me.unreadNotifications} new',
-                              tone: BadgeTone.info,
-                            )
-                          : null,
+                      icon: Icons.qr_code_2_rounded,
+                      title: 'Gym pass',
+                      subtitle: 'Show your QR code at the gate',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const PassScreen()),
+                      ),
+                    ),
+                    const AppDivider(),
+                    _buildRow(
+                      icon: Icons.ac_unit,
+                      title: 'Freeze plan',
+                      subtitle: me.activeFreeze != null
+                          ? 'Membership is currently frozen'
+                          : 'Pause your membership temporarily',
+                      right: me.activeFreeze != null
+                          ? const AppBadge(text: 'Frozen', tone: BadgeTone.info)
+                          : me.pendingFreezeCount > 0
+                              ? const AppBadge(text: 'Pending', tone: BadgeTone.warning)
+                              : null,
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const NotificationsScreen(),
+                          builder: (_) => const FreezeRequestScreen(),
+                        ),
+                      ),
+                    ),
+                    const AppDivider(),
+                    _buildRow(
+                      icon: Icons.monitor_weight_outlined,
+                      title: 'Personal tracker',
+                      subtitle: 'Weight, BMI & body measurements',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const PersonalTrackerScreen(),
                         ),
                       ),
                     ),
@@ -325,7 +275,7 @@ class ProfileTab extends StatelessWidget {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const NotificationsScreen(initialTab: 1),
+                          builder: (_) => const EmployeeOfTheMonthScreen(),
                         ),
                       ),
                     ),
@@ -341,51 +291,143 @@ class ProfileTab extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const AppDivider(),
+                    _buildRow(
+                      icon: Icons.notifications_none_outlined,
+                      title: 'Notifications',
+                      right: me.unreadNotifications > 0
+                          ? AppBadge(
+                              text: '${me.unreadNotifications} new',
+                              tone: BadgeTone.info,
+                            )
+                          : null,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const NotificationsScreen(),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
 
-              // Personal Details Card
+              // Appearance & Settings Card
               AppCard(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(
                   children: [
-                    _buildRow(
-                      icon: Icons.person_outline,
-                      title: 'Personal details',
-                      subtitle: member.email ?? 'Add your email',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const EditProfileScreen(),
-                        ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              IconBubble(
+                                name: theme.isDarkActive
+                                    ? Icons.dark_mode_outlined
+                                    : Icons.light_mode_outlined,
+                                size: 38,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Appearance',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.text,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      theme.themeMode == ThemeMode.system
+                                          ? 'Matches your device setting'
+                                          : theme.themeMode == ThemeMode.dark
+                                              ? 'Dark theme enabled'
+                                              : 'Light theme enabled',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          SegmentedPicker<ThemeMode>(
+                            options: const [
+                              (
+                                value: ThemeMode.light,
+                                label: 'Light',
+                                icon: Icons.light_mode_outlined,
+                              ),
+                              (
+                                value: ThemeMode.dark,
+                                label: 'Dark',
+                                icon: Icons.dark_mode_outlined,
+                              ),
+                              (
+                                value: ThemeMode.system,
+                                label: 'System',
+                                icon: Icons.brightness_auto_outlined,
+                              ),
+                            ],
+                            selected: theme.themeMode,
+                            onSelected: (mode) => theme.setThemeMode(mode),
+                          ),
+                        ],
                       ),
                     ),
                     const AppDivider(),
                     _buildRow(
-                      icon: Icons.water_drop_outlined,
-                      title: 'Blood group',
-                      right: Text(
-                        member.bloodGroup ?? '—',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.text,
-                        ),
-                      ),
+                      icon: Icons.alarm_outlined,
+                      title: 'Daily workout reminder',
+                      subtitle: !gym.hasWorkoutPlan
+                          ? 'Available once a workout plan is assigned'
+                          : me.activeFreeze != null
+                              ? 'Paused while membership is frozen'
+                              : gym.workoutReminderEnabled
+                                  ? 'Workout days at ${WorkoutReminderService.formatTime(gym.workoutReminderHour, gym.workoutReminderMinute)} · Tap to change time'
+                                  : 'Off · Remind me on my workout days',
                       hasChevron: false,
-                    ),
-                    const AppDivider(),
-                    _buildRow(
-                      icon: Icons.flag_outlined,
-                      title: 'Fitness goal',
-                      subtitle: member.fitnessGoals ?? 'Not set',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const EditProfileScreen(),
-                        ),
+                      onTap: gym.hasWorkoutPlan && gym.workoutReminderEnabled
+                          ? () => _pickWorkoutReminderTime(context, gym)
+                          : null,
+                      right: Switch.adaptive(
+                        value: gym.hasWorkoutPlan && gym.workoutReminderEnabled,
+                        activeTrackColor: AppColors.primary,
+                        onChanged: !gym.hasWorkoutPlan
+                            ? null
+                            : (enabled) async {
+                                HapticFeedback.selectionClick();
+                                await gym.setWorkoutReminderEnabled(enabled);
+                                if (!context.mounted) return;
+                                final timeLabel =
+                                    WorkoutReminderService.formatTime(
+                                  gym.workoutReminderHour,
+                                  gym.workoutReminderMinute,
+                                );
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        enabled
+                                            ? 'Daily workout reminders on ($timeLabel).'
+                                            : 'Daily workout reminders turned off.',
+                                      ),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                              },
                       ),
                     ),
                     const AppDivider(),
@@ -502,7 +544,7 @@ class ProfileTab extends StatelessWidget {
               Text(
                 '${brand.gymName} Member · v1.0.0',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: AppColors.textFaint,
                 ),
@@ -543,7 +585,7 @@ class ProfileTab extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         color: AppColors.text,
@@ -553,12 +595,11 @@ class ProfileTab extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
+                          height: 1.35,
                           color: AppColors.textMuted,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ],
@@ -566,7 +607,7 @@ class ProfileTab extends StatelessWidget {
               ),
               if (right != null) ...[right, const SizedBox(width: 8)],
               if (hasChevron && onTap != null)
-                const Icon(
+                Icon(
                   Icons.chevron_right,
                   size: 20,
                   color: AppColors.textFaint,
