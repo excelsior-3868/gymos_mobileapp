@@ -12,11 +12,16 @@ class ActivityTab extends StatefulWidget {
   const ActivityTab({super.key});
 
   @override
-  State<ActivityTab> createState() => _ActivityTabState();
+  State<ActivityTab> createState() => ActivityTabState();
 }
 
-class _ActivityTabState extends State<ActivityTab> {
+class ActivityTabState extends State<ActivityTab> {
   String _subTab = 'checkins';
+
+  /// Switches to the "Badges & Rank" sub-tab (used by the Home leaderboard "Show all" link).
+  void showBadges() {
+    if (_subTab != 'badges') setState(() => _subTab = 'badges');
+  }
   late DateTime _displayedMonth;
   late DateTime _currentMonth;
 
@@ -401,76 +406,9 @@ class _ActivityTabState extends State<ActivityTab> {
     );
   }
 
-  /// Counts renewals where a membership started within 7 days after the
-  /// previous one ended (or overlapped it).
-  int _timelyRenewals(List<MembershipView> history) {
-    final items = history
-        .map((m) => (start: DateTime.tryParse(m.startDate), end: DateTime.tryParse(m.endDate)))
-        .where((m) => m.start != null && m.end != null)
-        .toList()
-      ..sort((a, b) => a.start!.compareTo(b.start!));
-    var count = 0;
-    for (var i = 1; i < items.length; i++) {
-      final gap = items[i].start!.difference(items[i - 1].end!).inDays;
-      if (gap <= 7) count++;
-    }
-    return count;
-  }
-
   Widget _buildBadgesAndLeaderboard(GymProvider gym, AttendanceResponse? attendance) {
     final streak = attendance?.streak ?? 0;
     final thisMonth = attendance?.thisMonth ?? 0;
-    final total = attendance?.totalLast120Days ?? 0;
-    final timelyRenewals = _timelyRenewals(gym.membershipHistory);
-
-    final badges = <({
-      String title,
-      String subtitle,
-      IconData icon,
-      Color color,
-      Color bg,
-      int current,
-      int target,
-    })>[
-      (
-        title: '7-Day Streak',
-        subtitle: '7 consecutive days',
-        icon: Icons.local_fire_department_rounded,
-        color: const Color(0xFFE8590C),
-        bg: const Color(0xFFFFEDE0),
-        current: streak,
-        target: 7,
-      ),
-      (
-        title: 'Monthly 15',
-        subtitle: '15 visits in a month',
-        icon: Icons.event_available_rounded,
-        color: const Color(0xFF0CA678),
-        bg: const Color(0xFFD3F9D8),
-        current: thisMonth,
-        target: 15,
-      ),
-      (
-        title: '25 Visits',
-        subtitle: '25 check-ins logged',
-        icon: Icons.fitness_center_rounded,
-        color: const Color(0xFF1971C2),
-        bg: const Color(0xFFD0EBFF),
-        current: total,
-        target: 25,
-      ),
-      (
-        title: 'Timely Renew',
-        subtitle: 'Renewed within 7 days of expiry',
-        icon: Icons.autorenew_rounded,
-        color: const Color(0xFF7048E8),
-        bg: const Color(0xFFE5DBFF),
-        current: timelyRenewals > 1 ? 1 : timelyRenewals,
-        target: 1,
-      ),
-    ];
-
-    final unlockedCount = badges.where((b) => b.current >= b.target).length;
     final lb = gym.leaderboard;
     final monthName = (lb != null && lb.monthLabel.isNotEmpty)
         ? lb.monthLabel
@@ -479,106 +417,6 @@ class _ActivityTabState extends State<ActivityTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          title: 'Milestone badges ($unlockedCount/${badges.length})',
-          icon: Icons.workspace_premium_outlined,
-        ),
-        const SizedBox(height: 12),
-
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: badges.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.18,
-          ),
-          itemBuilder: (_, idx) {
-            final b = badges[idx];
-            final unlocked = b.current >= b.target;
-            final progress = (b.current / b.target).clamp(0.0, 1.0);
-            return AppCard(
-              padding: const EdgeInsets.all(12),
-              borderColor: unlocked ? b.color.withValues(alpha: 0.55) : AppColors.border,
-              borderWidth: unlocked ? 1.5 : 1.0,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: unlocked ? b.bg : AppColors.surfaceAlt,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          b.icon,
-                          size: 20,
-                          color: unlocked ? b.color : AppColors.textFaint,
-                        ),
-                      ),
-                      if (unlocked)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.successSoft,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            'Unlocked',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.success,
-                            ),
-                          ),
-                        )
-                      else
-                        Text(
-                          '${b.current}/${b.target}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(
-                    b.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: unlocked ? AppColors.text : AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    b.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: AppColors.textFaint),
-                  ),
-                  const SizedBox(height: 8),
-                  AppProgressBar(
-                    value: progress,
-                    color: unlocked ? b.color : AppColors.primary,
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 24),
-
         SectionHeader(
           title: 'Monthly leaderboard · $monthName',
           icon: Icons.leaderboard_outlined,

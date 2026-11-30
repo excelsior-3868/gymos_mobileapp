@@ -31,6 +31,7 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
   bool _checkedBiometricPrompt = false;
+  final GlobalKey<ActivityTabState> _activityKey = GlobalKey<ActivityTabState>();
 
   @override
   void initState() {
@@ -170,6 +171,10 @@ class _MainNavigationState extends State<MainNavigation> {
       HomeTab(
         onNavigateToTrain: () => _onTabSelected(1),
         onNavigateToOffers: () => _onTabSelected(2),
+        onNavigateToLeaderboard: () {
+          _activityKey.currentState?.showBadges();
+          _onTabSelected(3);
+        },
         onNavigateToProfile: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const ProfileScreen()),
@@ -177,7 +182,7 @@ class _MainNavigationState extends State<MainNavigation> {
       ),
       const TrainTab(),
       const OffersTab(),
-      const ActivityTab(),
+      ActivityTab(key: _activityKey),
       const MenuTab(),
     ];
 

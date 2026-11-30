@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../providers/gym_provider.dart';
@@ -17,12 +18,14 @@ class HomeTab extends StatelessWidget {
   final VoidCallback onNavigateToTrain;
   final VoidCallback onNavigateToOffers;
   final VoidCallback onNavigateToProfile;
+  final VoidCallback onNavigateToLeaderboard;
 
   const HomeTab({
     super.key,
     required this.onNavigateToTrain,
     required this.onNavigateToOffers,
     required this.onNavigateToProfile,
+    required this.onNavigateToLeaderboard,
   });
 
   void _openFreeze(BuildContext context) =>
@@ -223,7 +226,14 @@ class HomeTab extends StatelessWidget {
               const SizedBox(height: 14),
 
               // Membership Hero Banner
-              _buildMembershipHero(context, membership, visitedToday, me.activeFreeze),
+              _buildMembershipHero(
+                context,
+                membership,
+                visitedToday,
+                me.activeFreeze,
+                streak: gym.attendance?.streak ?? 0,
+                visitsThisMonth: gym.attendance?.thisMonth ?? 0,
+              ),
               const SizedBox(height: 12),
               if (me.upcomingFreeze != null && me.activeFreeze == null) ...[
                 UpcomingFreezeBanner(freeze: me.upcomingFreeze!, onTap: () => _openFreeze(context)),
@@ -330,27 +340,8 @@ class HomeTab extends StatelessWidget {
                 const SizedBox(height: 16),
               ],
 
-              // Stat Tiles
-              const SectionHeader(title: 'Check-ins', icon: Icons.event_available_outlined),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  StatTile(
-                    icon: Icons.local_fire_department,
-                    label: 'Day visit streak',
-                    value: '${gym.attendance?.streak ?? 0}',
-                    tint: AppColors.flame,
-                    bg: AppColors.flameSoft,
-                  ),
-                  const SizedBox(width: 10),
-                  StatTile(
-                    icon: Icons.calendar_month_outlined,
-                    label: 'Visits this month',
-                    value: '${gym.attendance?.thisMonth ?? 0}',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
+              // Top 3 leaderboard
+              _TopThreeLeaderboard(onShowAll: onNavigateToLeaderboard),
 
               // Today's Workout Section
               if (gym.fitness?.workout != null) ...[
@@ -733,7 +724,48 @@ class HomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildMembershipHero(BuildContext context, MembershipView? m, bool visitedToday, FreezeRequest? activeFreeze) {
+  Widget _buildHeroStat({required IconData icon, required String value, required String label}) {
+    return Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.18),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 18, color: Colors.white),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white, height: 1.1),
+              ),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: Color(0xCCFFFFFF)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMembershipHero(
+    BuildContext context,
+    MembershipView? m,
+    bool visitedToday,
+    FreezeRequest? activeFreeze, {
+    int streak = 0,
+    int visitsThisMonth = 0,
+  }) {
     if (m == null) {
       return Container(
         padding: const EdgeInsets.all(20),
@@ -908,26 +940,49 @@ class HomeTab extends StatelessWidget {
               ),
             ],
           ),
-          if (visitedToday) ...[
-            const SizedBox(height: 8),
-            _buildTodayCheckIn(),
-          ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: Colors.white.withValues(alpha: 0.2)),
+          const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                isExpired || isExpiring ? 'Tap to renew' : 'Tap to see details',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white.withValues(alpha: 0.85),
+              Expanded(
+                child: _buildHeroStat(
+                  icon: Icons.local_fire_department,
+                  value: '$streak',
+                  label: 'Day visit streak',
                 ),
               ),
-              const SizedBox(width: 2),
-              Icon(Icons.chevron_right, size: 16, color: Colors.white.withValues(alpha: 0.85)),
+              Expanded(
+                child: _buildHeroStat(
+                  icon: Icons.calendar_month_outlined,
+                  value: '$visitsThisMonth',
+                  label: 'Visits this month',
+                ),
+              ),
             ],
           ),
+          if (visitedToday) ...[
+            const SizedBox(height: 12),
+            _buildTodayCheckIn(),
+          ],
+          if (isExpired || isExpiring) ...[
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Tap to renew',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right, size: 16, color: Colors.white.withValues(alpha: 0.85)),
+              ],
+            ),
+          ],
         ],
       ),
       ),
@@ -1140,6 +1195,120 @@ class _OfferCarouselState extends State<_OfferCarousel> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Top three of the monthly leaderboard, shown under the Check-ins stats on Home.
+class _TopThreeLeaderboard extends StatefulWidget {
+  final VoidCallback onShowAll;
+  const _TopThreeLeaderboard({required this.onShowAll});
+
+  @override
+  State<_TopThreeLeaderboard> createState() => _TopThreeLeaderboardState();
+}
+
+class _TopThreeLeaderboardState extends State<_TopThreeLeaderboard> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final gym = context.read<GymProvider>();
+      if (gym.leaderboard == null && !gym.isLoadingLeaderboard) {
+        gym.fetchLeaderboard();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gym = context.watch<GymProvider>();
+    final lb = gym.leaderboard;
+    final top = (lb?.entries ?? const <LeaderboardEntry>[]).take(3).toList();
+    if (top.isEmpty) return const SizedBox.shrink();
+
+    const medals = ['🥇', '🥈', '🥉'];
+    // Short month ("Nov 2026") so the title fits beside "Show all".
+    DateTime monthDate = DateTime.now();
+    if (lb != null && lb.monthLabel.isNotEmpty) {
+      try {
+        monthDate = DateFormat('MMMM yyyy').parse(lb.monthLabel);
+      } catch (_) {}
+    }
+    final monthName = DateFormat('MMM yyyy').format(monthDate);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'Monthly leaderboard · $monthName',
+          icon: Icons.leaderboard_outlined,
+          action: 'Show all',
+          onAction: widget.onShowAll,
+        ),
+        const SizedBox(height: 12),
+        AppCard(
+          padding: EdgeInsets.zero,
+          onTap: widget.onShowAll,
+          child: Column(
+            children: [
+              for (var i = 0; i < top.length; i++)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: top[i].isCurrentMember
+                        ? AppColors.primarySoft.withValues(alpha: 0.45)
+                        : null,
+                    border: i > 0
+                        ? Border(top: BorderSide(color: AppColors.border, width: 0.8))
+                        : null,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 30,
+                        child: Text(
+                          i < medals.length ? medals[i] : '#${top[i].rank}',
+                          style: const TextStyle(fontSize: 18),
+                        ),
+                      ),
+                      AppAvatar(name: top[i].fullName, uri: top[i].photoUrl, size: 36),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              top[i].isCurrentMember ? '${top[i].fullName} (You)' : top[i].fullName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.text,
+                              ),
+                            ),
+                            if (top[i].streak > 0)
+                              Text(
+                                '🔥 ${top[i].streak} day streak',
+                                style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                              ),
+                          ],
+                        ),
+                      ),
+                      AppBadge(
+                        text: '${top[i].visits} visits',
+                        tone: i == 0 ? BadgeTone.warning : BadgeTone.info,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
     );
   }
 }

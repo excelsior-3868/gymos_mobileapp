@@ -441,18 +441,24 @@ class SectionHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 20, color: AppColors.primary),
-              const SizedBox(width: 8),
+        Flexible(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 20, color: AppColors.primary),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 18),
+                ),
+              ),
             ],
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 18),
-            ),
-          ],
+          ),
         ),
         if (action != null)
           GestureDetector(
