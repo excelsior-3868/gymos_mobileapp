@@ -26,6 +26,16 @@ class ExerciseGuideInfo {
   });
 }
 
+/// Fallback YouTube tutorials, used only when an exercise has no YouTube link
+/// from the backend. Keys are matched as substrings of the lowercase exercise
+/// name; the first (most specific) match wins. IDs are 11-char YouTube video IDs.
+const Map<String, String> kFallbackYoutubeIds = {
+  'incline dumbbell press': '5iACxPVXKGg',
+  'incline dumbbell bench': '5iACxPVXKGg',
+  'dumbbell shoulder press': '0FuzhFsGgSI',
+  'lateral raise': 'Y29xKcze8Ik',
+};
+
 class ExerciseGuide {
   /// Resolves the target muscle group, color accent, and beginner form cues for [ex].
   static ExerciseGuideInfo resolve(RoutineExercise ex) {
@@ -228,6 +238,7 @@ class _ExerciseDemoSheetState extends State<ExerciseDemoSheet>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulseCtrl;
   YoutubePlayerController? _ytCtrl;
+  String? _ytId;
 
   String? _youtubeId() {
     final candidates = <String?>[
@@ -239,27 +250,70 @@ class _ExerciseDemoSheetState extends State<ExerciseDemoSheet>
       final id = YoutubePlayerController.convertUrlToId(c.trim());
       if (id != null && RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id)) return id;
     }
+    final name = widget.exercise.name.toLowerCase();
+    for (final e in kFallbackYoutubeIds.entries) {
+      if (name.contains(e.key)) return e.value;
+    }
     return null;
   }
 
   @override
   void initState() {
     super.initState();
-    final ytId = _youtubeId();
-    if (ytId != null) {
+    _ytId = _youtubeId();
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..repeat(reverse: true);
+  }
+
+  /// The WebView player is created only on tap, so the sheet opens instantly
+  /// with a thumbnail instead of waiting for the iframe to boot.
+  void _startVideo() {
+    final id = _ytId;
+    if (id == null) return;
+    HapticFeedback.selectionClick();
+    setState(() {
       _ytCtrl = YoutubePlayerController.fromVideoId(
-        videoId: ytId,
-        autoPlay: false,
+        videoId: id,
+        autoPlay: true,
         params: const YoutubePlayerParams(
           showFullscreenButton: true,
           strictRelatedVideos: true,
         ),
       );
-    }
-    _pulseCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
+    });
+  }
+
+  Widget _buildYoutubeThumb(String id) {
+    return GestureDetector(
+      onTap: _startVideo,
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CachedNetworkImage(
+              imageUrl: 'https://img.youtube.com/vi/$id/hqdefault.jpg',
+              fit: BoxFit.cover,
+              placeholder: (_, _) => Container(color: Colors.black),
+              errorWidget: (_, _, _) => Container(color: Colors.black),
+            ),
+            Center(
+              child: Container(
+                width: 64,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF0000),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 36),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -373,6 +427,8 @@ class _ExerciseDemoSheetState extends State<ExerciseDemoSheet>
             borderRadius: BorderRadius.circular(AppRadius.md),
             child: _ytCtrl != null
                 ? YoutubePlayer(controller: _ytCtrl!, aspectRatio: 16 / 9)
+                : _ytId != null
+                ? _buildYoutubeThumb(_ytId!)
                 : mediaUrl != null
                 ? Container(
                     height: 210,
@@ -459,7 +515,7 @@ class _ExerciseDemoSheetState extends State<ExerciseDemoSheet>
               ),
             ),
           ],
-          if (_ytCtrl == null && _videoWatchUrl() != null) ...[
+          if (_ytId == null && _videoWatchUrl() != null) ...[
             const SizedBox(height: 16),
             AppButton(
               title: 'Watch Video Demo',
