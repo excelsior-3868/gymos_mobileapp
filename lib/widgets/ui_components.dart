@@ -511,14 +511,16 @@ class AppHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
+              softWrap: true,
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: AppColors.text,
+                height: 1.25,
               ),
-              overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (right != null) const SizedBox(width: 8),
           ?right,
         ],
       ),

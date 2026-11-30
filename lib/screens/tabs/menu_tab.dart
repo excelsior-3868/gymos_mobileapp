@@ -13,6 +13,7 @@ import '../../widgets/ui_components.dart';
 import '../change_password_screen.dart';
 import '../sub_screens/billing_screen.dart';
 import '../sub_screens/employee_of_the_month_screen.dart';
+import '../sub_screens/feedback_screen.dart';
 import '../sub_screens/freeze_request_screen.dart';
 import '../sub_screens/membership_screen.dart';
 import '../sub_screens/notifications_screen.dart';
@@ -305,6 +306,18 @@ class MenuTab extends StatelessWidget {
                         context,
                         MaterialPageRoute(
                           builder: (_) => const NotificationsScreen(),
+                        ),
+                      ),
+                    ),
+                    const AppDivider(),
+                    _buildRow(
+                      icon: Icons.rate_review_outlined,
+                      title: 'Reviews & feedback',
+                      subtitle: 'Rate FitMaxim, read reviews & share ideas',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const FeedbackScreen(),
                         ),
                       ),
                     ),

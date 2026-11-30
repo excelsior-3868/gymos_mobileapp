@@ -284,3 +284,196 @@ class NoticeboardResponse {
     );
   }
 }
+
+class LeaderboardEntry {
+  final int rank;
+  final String fullName;
+  final String registrationNumber;
+  final String? photoUrl;
+  final int visits;
+  final int streak;
+  final bool isCurrentMember;
+
+  const LeaderboardEntry({
+    required this.rank,
+    required this.fullName,
+    required this.registrationNumber,
+    this.photoUrl,
+    required this.visits,
+    required this.streak,
+    required this.isCurrentMember,
+  });
+
+  factory LeaderboardEntry.fromJson(Map<String, dynamic> json, int fallbackRank) {
+    return LeaderboardEntry(
+      rank: _asInt(json['rank']) > 0 ? _asInt(json['rank']) : fallbackRank,
+      fullName: json['fullName']?.toString() ?? 'Member',
+      registrationNumber: json['registrationNumber']?.toString() ?? '',
+      photoUrl: json['photoUrl']?.toString(),
+      visits: _asInt(json['visits'] ?? json['thisMonth']),
+      streak: _asInt(json['streak']),
+      isCurrentMember: json['isCurrentMember'] == true,
+    );
+  }
+}
+
+class LeaderboardResponse {
+  final String monthLabel;
+  final bool optedIn;
+  final int? myRank;
+  final int myVisits;
+  final List<LeaderboardEntry> entries;
+
+  const LeaderboardResponse({
+    required this.monthLabel,
+    required this.optedIn,
+    this.myRank,
+    required this.myVisits,
+    required this.entries,
+  });
+
+  factory LeaderboardResponse.fromJson(Map<String, dynamic> json) {
+    final rawEntries = json['entries'] ?? json['leaderboard'];
+    final list = <LeaderboardEntry>[];
+    if (rawEntries is List) {
+      var idx = 1;
+      for (final item in rawEntries) {
+        final m = _asMap(item);
+        if (m != null) {
+          list.add(LeaderboardEntry.fromJson(m, idx++));
+        }
+      }
+    }
+    return LeaderboardResponse(
+      monthLabel: json['monthLabel']?.toString() ?? '',
+      optedIn: json['optedIn'] != false,
+      myRank: json['myRank'] == null ? null : _asInt(json['myRank']),
+      myVisits: _asInt(json['myVisits']),
+      entries: list,
+    );
+  }
+}
+
+class FeedbackItem {
+  final String id;
+  final String category;
+  final String subject;
+  final String message;
+  final int? rating;
+  final String status;
+  final String? adminReply;
+  final String createdAt;
+
+  const FeedbackItem({
+    required this.id,
+    required this.category,
+    required this.subject,
+    required this.message,
+    this.rating,
+    required this.status,
+    this.adminReply,
+    required this.createdAt,
+  });
+
+  factory FeedbackItem.fromJson(Map<String, dynamic> json) {
+    return FeedbackItem(
+      id: json['id']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'suggestion',
+      subject: json['subject']?.toString() ?? '',
+      message: json['message']?.toString() ?? '',
+      rating: json['rating'] == null ? null : _asInt(json['rating']),
+      status: json['status']?.toString() ?? 'submitted',
+      adminReply: json['adminReply']?.toString(),
+      createdAt: json['createdAt']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'category': category,
+        'subject': subject,
+        'message': message,
+        if (rating != null) 'rating': rating,
+        'status': status,
+        if (adminReply != null) 'adminReply': adminReply,
+        'createdAt': createdAt,
+      };
+}
+
+class GymReviewItem {
+  final String id;
+  final String memberName;
+  final String? photoUrl;
+  final int rating;
+  final String aspect;
+  final String comment;
+  final String createdAt;
+  final bool isMine;
+
+  const GymReviewItem({
+    required this.id,
+    required this.memberName,
+    this.photoUrl,
+    required this.rating,
+    required this.aspect,
+    required this.comment,
+    required this.createdAt,
+    this.isMine = false,
+  });
+
+  factory GymReviewItem.fromJson(Map<String, dynamic> json) {
+    return GymReviewItem(
+      id: json['id']?.toString() ?? '',
+      memberName: json['memberName']?.toString() ?? json['fullName']?.toString() ?? 'Member',
+      photoUrl: json['photoUrl']?.toString(),
+      rating: _asInt(json['rating']).clamp(1, 5),
+      aspect: json['aspect']?.toString() ?? 'overall',
+      comment: json['comment']?.toString() ?? json['message']?.toString() ?? '',
+      createdAt: json['createdAt']?.toString() ?? '',
+      isMine: json['isMine'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'memberName': memberName,
+        if (photoUrl != null) 'photoUrl': photoUrl,
+        'rating': rating,
+        'aspect': aspect,
+        'comment': comment,
+        'createdAt': createdAt,
+        'isMine': isMine,
+      };
+}
+
+class GymReviewsResponse {
+  final double averageRating;
+  final int totalReviews;
+  final List<GymReviewItem> reviews;
+
+  const GymReviewsResponse({
+    required this.averageRating,
+    required this.totalReviews,
+    required this.reviews,
+  });
+
+  factory GymReviewsResponse.fromJson(Map<String, dynamic> json) {
+    final raw = json['reviews'];
+    final items = raw is List
+        ? raw.whereType<Map>().map((e) => GymReviewItem.fromJson(Map<String, dynamic>.from(e))).toList()
+        : <GymReviewItem>[];
+    final avgRaw = json['averageRating'];
+    final avg = avgRaw is num
+        ? avgRaw.toDouble()
+        : double.tryParse(avgRaw?.toString() ?? '') ??
+            (items.isEmpty
+                ? 0.0
+                : items.fold<int>(0, (s, r) => s + r.rating) / items.length);
+    final total = json['totalReviews'] != null ? _asInt(json['totalReviews']) : items.length;
+    return GymReviewsResponse(
+      averageRating: avg,
+      totalReviews: total,
+      reviews: items,
+    );
+  }
+}
