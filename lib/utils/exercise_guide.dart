@@ -237,7 +237,7 @@ class _ExerciseDemoSheetState extends State<ExerciseDemoSheet>
     for (final c in candidates) {
       if (c == null || c.trim().isEmpty) continue;
       final id = YoutubePlayerController.convertUrlToId(c.trim());
-      if (id != null) return id;
+      if (id != null && RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id)) return id;
     }
     return null;
   }

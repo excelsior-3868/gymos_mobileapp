@@ -222,7 +222,7 @@ class ExerciseLinkChips extends StatelessWidget {
     HapticFeedback.selectionClick();
     if (urlLauncher == null) {
       final ytId = YoutubePlayerController.convertUrlToId(link.url);
-      if (ytId != null) {
+      if (ytId != null && RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(ytId)) {
         await InAppYoutubeDialog.show(context, ytId, link.displayLabel);
         return;
       }

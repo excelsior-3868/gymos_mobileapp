@@ -554,17 +554,26 @@ class ReceiptPdfService {
     String subject,
     Rect? shareOrigin,
   ) async {
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/$fileName');
-    final bytes = await doc.save();
-    await file.writeAsBytes(bytes, flush: true);
+    final tmp = await getTemporaryDirectory();
+    final dir = await Directory('${tmp.path}/receipts').create(recursive: true);
+    final unique = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final file = File('${dir.path}/${unique}_$fileName');
+    try {
+      final bytes = await doc.save();
+      await file.writeAsBytes(bytes, flush: true);
 
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(file.path, mimeType: 'application/pdf', name: fileName)],
-        subject: subject,
-        sharePositionOrigin: shareOrigin,
-      ),
-    );
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/pdf', name: fileName)],
+          subject: subject,
+          sharePositionOrigin: shareOrigin,
+        ),
+      );
+    } finally {
+      // Receipts contain member PII; don't leave them in the cache.
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+    }
   }
 }
