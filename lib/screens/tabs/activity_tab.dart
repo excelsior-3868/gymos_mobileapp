@@ -401,14 +401,27 @@ class _ActivityTabState extends State<ActivityTab> {
     );
   }
 
+  /// Counts renewals where a membership started within 7 days after the
+  /// previous one ended (or overlapped it).
+  int _timelyRenewals(List<MembershipView> history) {
+    final items = history
+        .map((m) => (start: DateTime.tryParse(m.startDate), end: DateTime.tryParse(m.endDate)))
+        .where((m) => m.start != null && m.end != null)
+        .toList()
+      ..sort((a, b) => a.start!.compareTo(b.start!));
+    var count = 0;
+    for (var i = 1; i < items.length; i++) {
+      final gap = items[i].start!.difference(items[i - 1].end!).inDays;
+      if (gap <= 7) count++;
+    }
+    return count;
+  }
+
   Widget _buildBadgesAndLeaderboard(GymProvider gym, AttendanceResponse? attendance) {
     final streak = attendance?.streak ?? 0;
     final thisMonth = attendance?.thisMonth ?? 0;
     final total = attendance?.totalLast120Days ?? 0;
-    final earlyVisits = (attendance?.recent ?? []).where((r) {
-      final dt = AppFormat.parseDateTime(r.checkInTime);
-      return dt != null && (dt.hour < 7 || (dt.hour == 7 && dt.minute <= 30));
-    }).length;
+    final timelyRenewals = _timelyRenewals(gym.membershipHistory);
 
     final badges = <({
       String title,
@@ -429,15 +442,6 @@ class _ActivityTabState extends State<ActivityTab> {
         target: 7,
       ),
       (
-        title: 'Early Bird',
-        subtitle: '3 check-ins before 7:30 AM',
-        icon: Icons.wb_sunny_rounded,
-        color: const Color(0xFFE67700),
-        bg: const Color(0xFFFFF3BF),
-        current: earlyVisits,
-        target: 3,
-      ),
-      (
         title: 'Monthly 15',
         subtitle: '15 visits in a month',
         icon: Icons.event_available_rounded,
@@ -456,22 +460,13 @@ class _ActivityTabState extends State<ActivityTab> {
         target: 25,
       ),
       (
-        title: '50 Club',
-        subtitle: '50 check-ins logged',
-        icon: Icons.military_tech_rounded,
+        title: 'Timely Renew',
+        subtitle: 'Renewed within 7 days of expiry',
+        icon: Icons.autorenew_rounded,
         color: const Color(0xFF7048E8),
         bg: const Color(0xFFE5DBFF),
-        current: total,
-        target: 50,
-      ),
-      (
-        title: '100 Visits',
-        subtitle: '100 check-ins legend',
-        icon: Icons.workspace_premium_rounded,
-        color: const Color(0xFFB7791F),
-        bg: const Color(0xFFFFF4D6),
-        current: total,
-        target: 100,
+        current: timelyRenewals > 1 ? 1 : timelyRenewals,
+        target: 1,
       ),
     ];
 
