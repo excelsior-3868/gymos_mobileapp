@@ -503,6 +503,8 @@ class RoutineExercise {
   final String reps;
   final int restSeconds;
   final String notes;
+  final String? muscleGroup;
+  final String? demoUrl;
   final List<ExerciseMedia> media;
 
   RoutineExercise({
@@ -512,6 +514,8 @@ class RoutineExercise {
     required this.reps,
     required this.restSeconds,
     required this.notes,
+    this.muscleGroup,
+    this.demoUrl,
     this.media = const [],
   });
 
@@ -533,6 +537,9 @@ class RoutineExercise {
       }
     }
 
+    final rawMuscle = (json['muscleGroup'] ?? json['targetMuscle'])?.toString().trim();
+    final rawDemo = (json['demoUrl'] ?? json['gifUrl'] ?? json['videoUrl'])?.toString().trim();
+
     return RoutineExercise(
       exerciseId: json['exerciseId']?.toString(),
       name: json['name'] ?? '',
@@ -540,6 +547,8 @@ class RoutineExercise {
       reps: json['reps']?.toString() ?? '10',
       restSeconds: json['restSeconds'] is int ? json['restSeconds'] : int.tryParse(json['restSeconds']?.toString() ?? '60') ?? 60,
       notes: json['notes'] ?? '',
+      muscleGroup: (rawMuscle != null && rawMuscle.isNotEmpty) ? rawMuscle : null,
+      demoUrl: (rawDemo != null && rawDemo.isNotEmpty) ? rawDemo : null,
       media: parsedMedia,
     );
   }

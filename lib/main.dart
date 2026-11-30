@@ -332,18 +332,41 @@ class _AuthGateState extends State<AuthGate> with TickerProviderStateMixin {
       child: destination == null
           ? const SizedBox.expand()
           : AnimatedSwitcher(
-              duration: const Duration(milliseconds: 420),
+              duration: const Duration(milliseconds: 620),
+              reverseDuration: const Duration(milliseconds: 420),
               switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
+              switchOutCurve: Curves.easeInOutCubic,
               transitionBuilder: (child, animation) {
                 final isIncoming = child.key == destination!.key;
                 if (!isIncoming) {
-                  return FadeTransition(opacity: animation, child: child);
+                  final outScale = Tween<double>(begin: 0.96, end: 1.0).animate(animation);
+                  final outSlide = Tween<Offset>(
+                    begin: const Offset(0, -0.02),
+                    end: Offset.zero,
+                  ).animate(animation);
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: outSlide,
+                      child: ScaleTransition(scale: outScale, child: child),
+                    ),
+                  );
                 }
-                final scale = Tween<double>(begin: 0.985, end: 1.0).animate(animation);
+                final fadeIn = CurvedAnimation(
+                  parent: animation,
+                  curve: const Interval(0.12, 1.0, curve: Curves.easeOut),
+                );
+                final slideIn = Tween<Offset>(
+                  begin: const Offset(0, 0.04),
+                  end: Offset.zero,
+                ).animate(animation);
+                final scaleIn = Tween<double>(begin: 0.97, end: 1.0).animate(animation);
                 return FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(scale: scale, child: child),
+                  opacity: fadeIn,
+                  child: SlideTransition(
+                    position: slideIn,
+                    child: ScaleTransition(scale: scaleIn, child: child),
+                  ),
                 );
               },
               child: destination,

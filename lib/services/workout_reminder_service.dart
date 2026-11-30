@@ -94,29 +94,26 @@ class WorkoutReminderService {
   }
 
   /// Builds the reminder title and body for a non-rest [RoutineDay].
+  /// Keeps [title] short so OS single-line notification titles never truncate,
+  /// and places the full day label + exercise list in the multi-line [body].
   static ({String title, String body}) buildReminderMessage(RoutineDay day) {
     final label = day.label.trim();
-    final title = label.isNotEmpty
-        ? "💪 Today's Workout: $label"
-        : "💪 Time for Today's Workout";
+    const title = "💪 Today's Workout";
 
     final count = day.exercises.length;
     final names = day.exercises
         .map((e) => e.name.trim())
         .where((n) => n.isNotEmpty)
-        .take(2)
         .toList();
 
     final countLabel = count == 1 ? '1 exercise' : '$count exercises';
+    final prefix = label.isNotEmpty ? '$label ($countLabel)' : countLabel;
+
     final String body;
     if (names.isEmpty) {
-      body = '$countLabel scheduled today. Tap to start your session!';
-    } else if (count == 1) {
-      body = '$countLabel today: ${names.first}. Tap to start!';
-    } else if (count == 2) {
-      body = '$countLabel today: ${names[0]} & ${names[1]}. Tap to start!';
+      body = '$prefix scheduled today. Tap to start your session!';
     } else {
-      body = '$countLabel today: ${names[0]}, ${names[1]} & more. Tap to start!';
+      body = '$prefix: ${names.join(', ')}.';
     }
     return (title: title, body: body);
   }
@@ -147,8 +144,14 @@ class WorkoutReminderService {
         final android = PushNotificationService.localNotifications
             .resolvePlatformSpecificImplementation<
                 AndroidFlutterLocalNotificationsPlugin>();
-        final granted = await android?.requestNotificationsPermission();
-        return granted ?? true;
+        final granted = await android?.requestNotificationsPermission() ?? true;
+        if (granted) {
+          final canExact = await android?.canScheduleExactNotifications() ?? false;
+          if (!canExact) {
+            await android?.requestExactAlarmsPermission();
+          }
+        }
+        return granted;
       }
       if (Platform.isIOS) {
         final ios = PushNotificationService.localNotifications
@@ -195,11 +198,15 @@ class WorkoutReminderService {
       await PushNotificationService.ensureLocalNotificationsInitialized();
       final plugin = PushNotificationService.localNotifications;
 
+      var scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
       if (Platform.isAndroid) {
-        await plugin
-            .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin>()
-            ?.createNotificationChannel(_reminderChannel);
+        final android = plugin.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+        await android?.createNotificationChannel(_reminderChannel);
+        final canExact = await android?.canScheduleExactNotifications() ?? false;
+        if (canExact) {
+          scheduleMode = AndroidScheduleMode.exactAllowWhileIdle;
+        }
       }
 
       // Always clear stale schedules first so deleted/changed workout days don't linger.
@@ -261,7 +268,7 @@ class WorkoutReminderService {
               presentSound: true,
             ),
           ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: scheduleMode,
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
           payload: payload,
         );

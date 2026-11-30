@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart';
 import '../models/models.dart';
@@ -124,6 +125,24 @@ class GymProvider extends ChangeNotifier {
   FreezeAllowance? get freezePolicy => _freezePolicy;
   bool _isLoadingFreezePolicy = false;
   bool get isLoadingFreezePolicy => _isLoadingFreezePolicy;
+
+  LeaderboardResponse? _leaderboard;
+  LeaderboardResponse? get leaderboard => _leaderboard;
+  bool _isLoadingLeaderboard = false;
+  bool get isLoadingLeaderboard => _isLoadingLeaderboard;
+  bool _leaderboardOptIn = true;
+  bool get leaderboardOptIn => _leaderboard?.optedIn ?? _leaderboardOptIn;
+
+  List<FeedbackItem> _feedbackItems = [];
+  List<FeedbackItem> get feedbackItems => _feedbackItems;
+  bool _isLoadingFeedback = false;
+  bool get isLoadingFeedback => _isLoadingFeedback;
+
+  GymReviewsResponse? _gymReviews;
+  GymReviewsResponse? get gymReviews => _gymReviews;
+  bool _isLoadingReviews = false;
+  bool get isLoadingReviews => _isLoadingReviews;
+
   NoticeboardResponse? get noticeboard => _noticeboard;
   BodyMetricsResponse? get bodyMetrics => _bodyMetrics;
   bool get isLoadingFreeze => _isLoadingFreeze;
@@ -643,6 +662,179 @@ class GymProvider extends ChangeNotifier {
     await fetchBodyMetrics();
   }
 
+  static const String _keyLeaderboardOptIn = 'gymos_leaderboard_opt_in';
+  static const String _keyLocalFeedback = 'gymos_local_feedback_cache';
+  static const String _keyLocalReviews = 'gymos_local_reviews_cache';
+
+  Future<void> fetchLeaderboard() async {
+    _isLoadingLeaderboard = true;
+    notifyListeners();
+    try {
+      final savedOpt = await StorageService.getString(_keyLeaderboardOptIn);
+      if (savedOpt != null) {
+        _leaderboardOptIn = savedOpt != 'false';
+      }
+      final res = await ApiService.get('/portal/leaderboard');
+      if (res is Map) {
+        _leaderboard = LeaderboardResponse.fromJson(Map<String, dynamic>.from(res));
+        _leaderboardOptIn = _leaderboard!.optedIn;
+      }
+    } catch (_) {
+      // Gracefully keep local state if backend endpoint isn't deployed yet.
+    } finally {
+      _isLoadingLeaderboard = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setLeaderboardOptIn(bool optedIn) async {
+    _leaderboardOptIn = optedIn;
+    await StorageService.setString(_keyLeaderboardOptIn, optedIn ? 'true' : 'false');
+    notifyListeners();
+    try {
+      await ApiService.put('/portal/leaderboard/opt-in', body: {'optedIn': optedIn});
+      await fetchLeaderboard();
+    } catch (_) {
+      // Keep local preference if backend endpoint isn't deployed yet.
+    }
+  }
+
+  Future<void> fetchFeedback() async {
+    _isLoadingFeedback = true;
+    notifyListeners();
+    try {
+      final res = await ApiService.get('/portal/feedback');
+      final rawList = res is List ? res : (res is Map ? res['feedback'] : null);
+      if (rawList is List) {
+        _feedbackItems = rawList
+            .whereType<Map>()
+            .map((e) => FeedbackItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+    } catch (_) {
+      // Fall back to locally cached submissions if endpoint isn't live yet.
+      try {
+        final raw = await StorageService.getString(_keyLocalFeedback);
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is List) {
+            _feedbackItems = decoded
+                .whereType<Map>()
+                .map((e) => FeedbackItem.fromJson(Map<String, dynamic>.from(e)))
+                .toList();
+          }
+        }
+      } catch (_) {}
+    } finally {
+      _isLoadingFeedback = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> submitFeedback({
+    required String category,
+    required String subject,
+    required String message,
+    int? rating,
+  }) async {
+    try {
+      await ApiService.post('/portal/feedback', body: {
+        'category': category,
+        'subject': subject,
+        'message': message,
+        'rating': ?rating,
+      });
+      await fetchFeedback();
+    } on ApiException catch (e) {
+      if (e.status == 404) {
+        // Store locally while backend endpoint is pending deployment so UI works end-to-end.
+        final item = FeedbackItem(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          category: category,
+          subject: subject,
+          message: message,
+          rating: rating,
+          status: 'submitted',
+          createdAt: DateTime.now().toUtc().toIso8601String(),
+        );
+        _feedbackItems = [item, ..._feedbackItems];
+        await StorageService.setString(
+          _keyLocalFeedback,
+          jsonEncode(_feedbackItems.map((f) => f.toJson()).toList()),
+        );
+        notifyListeners();
+        return;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> fetchReviews() async {
+    _isLoadingReviews = true;
+    notifyListeners();
+    try {
+      final res = await ApiService.get('/portal/reviews');
+      if (res is Map) {
+        _gymReviews = GymReviewsResponse.fromJson(Map<String, dynamic>.from(res));
+      } else if (res is List) {
+        _gymReviews = GymReviewsResponse.fromJson({'reviews': res});
+      }
+    } catch (_) {
+      try {
+        final raw = await StorageService.getString(_keyLocalReviews);
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is List) {
+            _gymReviews = GymReviewsResponse.fromJson({'reviews': decoded});
+          }
+        }
+      } catch (_) {}
+    } finally {
+      _isLoadingReviews = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> submitReview({
+    required int rating,
+    required String aspect,
+    required String comment,
+  }) async {
+    try {
+      await ApiService.post('/portal/reviews', body: {
+        'rating': rating,
+        'aspect': aspect,
+        'comment': comment,
+      });
+      await fetchReviews();
+    } on ApiException catch (e) {
+      if (e.status == 404) {
+        final newReview = GymReviewItem(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          memberName: _me?.member.fullName ?? 'Member',
+          photoUrl: _me?.member.photoUrl,
+          rating: rating,
+          aspect: aspect,
+          comment: comment,
+          createdAt: DateTime.now().toUtc().toIso8601String(),
+          isMine: true,
+        );
+        final existing = _gymReviews?.reviews ?? const <GymReviewItem>[];
+        final updated = [newReview, ...existing];
+        _gymReviews = GymReviewsResponse.fromJson({
+          'reviews': updated.map((r) => r.toJson()).toList(),
+        });
+        await StorageService.setString(
+          _keyLocalReviews,
+          jsonEncode(updated.map((r) => r.toJson()).toList()),
+        );
+        notifyListeners();
+        return;
+      }
+      rethrow;
+    }
+  }
+
   Future<void> deleteBodyMetric(String id) async {
     await ApiService.delete('/portal/body-metrics/$id');
     await fetchBodyMetrics();
@@ -661,6 +853,9 @@ class GymProvider extends ChangeNotifier {
     _offers = [];
     _freezeRequests = [];
     _freezePolicy = null;
+    _leaderboard = null;
+    _feedbackItems = [];
+    _gymReviews = null;
     _noticeboard = null;
     _bodyMetrics = null;
     _bodyMetricsError = null;

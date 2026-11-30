@@ -97,6 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleBiometricLogin() async {
+    FocusScope.of(context).unfocus();
     setState(() {
       _isBiometricLoading = true;
       _error = null;
@@ -131,6 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    FocusScope.of(context).unfocus();
     setState(() {
       _isLoading = true;
       _error = null;

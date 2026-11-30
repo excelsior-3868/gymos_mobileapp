@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../models/models.dart';
 import '../services/config.dart';
 import '../services/exercise_image_cache.dart';
@@ -219,6 +220,13 @@ class ExerciseLinkChips extends StatelessWidget {
 
   Future<void> _openLink(BuildContext context, ExerciseMedia link) async {
     HapticFeedback.selectionClick();
+    if (urlLauncher == null) {
+      final ytId = YoutubePlayerController.convertUrlToId(link.url);
+      if (ytId != null) {
+        await InAppYoutubeDialog.show(context, ytId, link.displayLabel);
+        return;
+      }
+    }
     final uri = Uri.tryParse(link.url);
     bool launched = false;
     if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
@@ -305,6 +313,74 @@ class ExerciseLinkChips extends StatelessWidget {
           ),
         );
       }).toList(),
+    );
+  }
+}
+
+/// Plays a YouTube video inside the app (no redirect to the YouTube app).
+class InAppYoutubeDialog extends StatefulWidget {
+  final String videoId;
+  final String title;
+  const InAppYoutubeDialog({super.key, required this.videoId, required this.title});
+
+  static Future<void> show(BuildContext context, String videoId, String title) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => InAppYoutubeDialog(videoId: videoId, title: title),
+    );
+  }
+
+  @override
+  State<InAppYoutubeDialog> createState() => _InAppYoutubeDialogState();
+}
+
+class _InAppYoutubeDialogState extends State<InAppYoutubeDialog> {
+  late final YoutubePlayerController _ctrl = YoutubePlayerController.fromVideoId(
+    videoId: widget.videoId,
+    autoPlay: true,
+    params: const YoutubePlayerParams(
+      showFullscreenButton: true,
+      strictRelatedVideos: true,
+    ),
+  );
+
+  @override
+  void dispose() {
+    _ctrl.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      clipBehavior: Clip.antiAlias,
+      backgroundColor: AppColors.surface,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.text),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+          ),
+          YoutubePlayer(controller: _ctrl, aspectRatio: 16 / 9),
+        ],
+      ),
     );
   }
 }

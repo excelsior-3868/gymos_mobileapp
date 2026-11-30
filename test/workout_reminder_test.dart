@@ -86,7 +86,7 @@ void main() {
           notes: '',
         );
 
-    test('formats title and body for 3+ exercises', () {
+    test('formats title and full non-truncated body for 3+ exercises', () {
       final day = RoutineDay(
         isRestDay: false,
         label: 'Lower Body & Core',
@@ -97,10 +97,10 @@ void main() {
         ],
       );
       final msg = WorkoutReminderService.buildReminderMessage(day);
-      expect(msg.title, "💪 Today's Workout: Lower Body & Core");
+      expect(msg.title, "💪 Today's Workout");
       expect(
         msg.body,
-        '3 exercises today: Goblet Squat, Seated Leg Curl & more. Tap to start!',
+        'Lower Body & Core (3 exercises): Goblet Squat, Seated Leg Curl, Barbell Hip Thrust.',
       );
     });
 
@@ -108,8 +108,8 @@ void main() {
       final one = WorkoutReminderService.buildReminderMessage(
         RoutineDay(isRestDay: false, label: '', exercises: [ex('Deadlift')]),
       );
-      expect(one.title, "💪 Time for Today's Workout");
-      expect(one.body, '1 exercise today: Deadlift. Tap to start!');
+      expect(one.title, "💪 Today's Workout");
+      expect(one.body, '1 exercise: Deadlift.');
 
       final two = WorkoutReminderService.buildReminderMessage(
         RoutineDay(
@@ -118,10 +118,10 @@ void main() {
           exercises: [ex('Bench Press'), ex('Overhead Press')],
         ),
       );
-      expect(two.title, "💪 Today's Workout: Upper Push");
+      expect(two.title, "💪 Today's Workout");
       expect(
         two.body,
-        '2 exercises today: Bench Press & Overhead Press. Tap to start!',
+        'Upper Push (2 exercises): Bench Press, Overhead Press.',
       );
     });
   });

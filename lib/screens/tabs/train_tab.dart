@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../providers/gym_provider.dart';
 import '../../services/storage_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/exercise_guide.dart';
 import '../../utils/format.dart';
 import '../../widgets/exercise_media_widgets.dart';
 import '../../widgets/ui_components.dart';
@@ -462,6 +463,7 @@ class _TrainTabState extends State<TrainTab> {
           final i = entry.key;
           final ex = entry.value;
           final isChecked = isToday && (_completedExercises[i.toString()] == true);
+          final guide = ExerciseGuide.resolve(ex);
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -572,11 +574,53 @@ class _TrainTabState extends State<TrainTab> {
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: guide.softBg,
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                              ),
+                              child: Text(
+                                guide.muscleGroup,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: guide.color,
+                                ),
+                              ),
+                            ),
                             _buildExerciseChip(Icons.layers_outlined, '${ex.sets} sets'),
                             _buildExerciseChip(Icons.repeat, '${ex.reps} reps'),
                             if (ex.restSeconds > 0)
                               _buildExerciseChip(Icons.timer_outlined, '${ex.restSeconds}s rest'),
+                            Material(
+                              color: AppColors.surfaceAlt,
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                onTap: () => ExerciseDemoSheet.show(context, ex),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.play_circle_outline_rounded, size: 13, color: AppColors.primary),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Demo',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                         if (ex.notes.isNotEmpty) ...[

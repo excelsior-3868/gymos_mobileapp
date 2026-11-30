@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
+import '../../providers/branding_provider.dart';
 import '../../providers/gym_provider.dart';
+import '../../services/receipt_pdf_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/ui_components.dart';
@@ -17,6 +19,59 @@ class BillingScreen extends StatefulWidget {
 class _BillingScreenState extends State<BillingScreen> {
   String _tab = 'invoices';
   final Set<String> _expandedInvoices = {};
+  String? _downloadingId;
+
+  Future<void> _exportInvoice(InvoiceView inv) async {
+    if (_downloadingId != null) return;
+    HapticFeedback.selectionClick();
+    final gym = context.read<GymProvider>();
+    final brand = context.read<BrandingProvider>();
+    setState(() => _downloadingId = 'inv_${inv.id}');
+    try {
+      await ReceiptPdfService.shareInvoicePdf(
+        context,
+        invoice: inv,
+        member: gym.me?.member,
+        gymName: brand.gymName,
+        gymAddress: brand.address,
+        gymPhone: brand.phone,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not generate PDF: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingId = null);
+    }
+  }
+
+  Future<void> _exportPaymentReceipt(PaymentView payment) async {
+    if (_downloadingId != null) return;
+    HapticFeedback.selectionClick();
+    final gym = context.read<GymProvider>();
+    final brand = context.read<BrandingProvider>();
+    setState(() => _downloadingId = 'pay_${payment.id}');
+    try {
+      await ReceiptPdfService.sharePaymentReceiptPdf(
+        context,
+        payment: payment,
+        member: gym.me?.member,
+        gymName: brand.gymName,
+        gymAddress: brand.address,
+        gymPhone: brand.phone,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not generate receipt PDF: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingId = null);
+    }
+  }
 
   void _toggleInvoice(String id) {
     HapticFeedback.selectionClick();
@@ -197,6 +252,12 @@ class _BillingScreenState extends State<BillingScreen> {
                                               ],
                                             ),
                                           ),
+                                          const SizedBox(width: 8),
+                                          _buildPdfChipButton(
+                                            label: 'Receipt PDF',
+                                            loading: _downloadingId == 'pay_${p.id}',
+                                            onTap: () => _exportPaymentReceipt(p),
+                                          ),
                                         ],
                                       ),
                                     );
@@ -306,8 +367,60 @@ class _BillingScreenState extends State<BillingScreen> {
               _buildInvoiceLine('Tax', AppFormat.money(inv.taxAmount)),
             _buildInvoiceLine('Total', AppFormat.money(inv.totalAmount), isBold: true),
             _buildInvoiceLine('Paid', AppFormat.money(inv.paidAmount), color: AppColors.success),
+            const SizedBox(height: 12),
+            AppButton(
+              title: 'Download / Share Receipt (PDF)',
+              icon: Icons.picture_as_pdf_outlined,
+              variant: ButtonVariant.secondary,
+              small: true,
+              loading: _downloadingId == 'inv_${inv.id}',
+              onPress: () => _exportInvoice(inv),
+            ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildPdfChipButton({
+    required String label,
+    required bool loading,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.primarySoft,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: loading ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (loading)
+                SizedBox(
+                  width: 13,
+                  height: 13,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primary,
+                  ),
+                )
+              else
+                Icon(Icons.picture_as_pdf_outlined, size: 14, color: AppColors.primary),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

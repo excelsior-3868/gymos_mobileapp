@@ -404,13 +404,26 @@ class _WorkoutTimerScreenState extends State<WorkoutTimerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Top Header with live total session clock & Finish button
-        AppHeader(
-          title: widget.dayLabel.isNotEmpty ? widget.dayLabel : 'Workout',
-          onBack: _confirmEndEarly,
-          right: Row(
-            mainAxisSize: MainAxisSize.min,
+        // Top Controls Bar (back button + live session clock + Finish)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
             children: [
+              IconButton(
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  _confirmEndEarly();
+                },
+                icon: Icon(Icons.arrow_back_ios_new, size: 20, color: AppColors.text),
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: AppColors.border),
+                  ),
+                ),
+              ),
+              const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
@@ -457,7 +470,20 @@ class _WorkoutTimerScreenState extends State<WorkoutTimerScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+
+        // Full Workout Day Title (full width, never truncated)
+        Text(
+          widget.dayLabel.isNotEmpty ? widget.dayLabel : 'Workout',
+          softWrap: true,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: AppColors.text,
+            height: 1.25,
+          ),
+        ),
+        const SizedBox(height: 10),
 
         // Overall Workout Progress Bar
         Row(
