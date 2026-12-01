@@ -15,44 +15,44 @@ class AppColors {
   static const Color primaryDeep = Color(0xFF00264A);
 
   // Brand colors (adaptive for high contrast on dark surfaces)
-  static Color get primary => _isDark ? const Color(0xFF4DA3FF) : const Color(0xFF0057A3);
-  static Color get primaryButton => _isDark ? const Color(0xFF1565C0) : const Color(0xFF0057A3);
-  static Color get primarySoft => _isDark ? const Color(0xFF162C4A) : const Color(0xFFE6F0FA);
-  static Color get accent => _isDark ? const Color(0xFF38BDF8) : const Color(0xFF00A6D6);
+  static Color get primary => _isDark ? const Color(0xFF2D88FF) : const Color(0xFF0057A3);
+  static Color get primaryButton => _isDark ? const Color(0xFF2374E1) : const Color(0xFF0057A3);
+  static Color get primarySoft => _isDark ? const Color(0xFF263951) : const Color(0xFFE6F0FA);
+  static Color get accent => _isDark ? const Color(0xFF45BDFF) : const Color(0xFF00A6D6);
 
   // Backgrounds & Surfaces
-  static Color get bg => _isDark ? const Color(0xFF0B111E) : const Color(0xFFF4F7FB);
-  static Color get surface => _isDark ? const Color(0xFF141D2E) : const Color(0xFFFFFFFF);
-  static Color get surfaceAlt => _isDark ? const Color(0xFF1D293E) : const Color(0xFFEEF3F9);
-  static Color get border => _isDark ? const Color(0xFF283752) : const Color(0xFFE1E8F0);
+  static Color get bg => _isDark ? const Color(0xFF18191A) : const Color(0xFFF4F7FB);
+  static Color get surface => _isDark ? const Color(0xFF242526) : const Color(0xFFFFFFFF);
+  static Color get surfaceAlt => _isDark ? const Color(0xFF3A3B3C) : const Color(0xFFEEF3F9);
+  static Color get border => _isDark ? const Color(0xFF3E4042) : const Color(0xFFE1E8F0);
 
   // Text
-  static Color get text => _isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0B1B2E);
-  static Color get textMuted => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF5B6B7F);
-  static Color get textFaint => _isDark ? const Color(0xFF64748B) : const Color(0xFF93A1B3);
+  static Color get text => _isDark ? const Color(0xFFE4E6EB) : const Color(0xFF0B1B2E);
+  static Color get textMuted => _isDark ? const Color(0xFFB0B3B8) : const Color(0xFF5B6B7F);
+  static Color get textFaint => _isDark ? const Color(0xFF8A8D91) : const Color(0xFF93A1B3);
 
   // Status Colors
-  static Color get success => _isDark ? const Color(0xFF34D399) : const Color(0xFF12A150);
-  static Color get successSoft => _isDark ? const Color(0xFF112D24) : const Color(0xFFE3F6EB);
-  static Color get successBg => _isDark ? const Color(0xFF10241D) : const Color(0xFFF4FBF7);
-  static Color get successBorder => _isDark ? const Color(0xFF1F4E3C) : const Color(0xFFCBEBD8);
+  static Color get success => _isDark ? const Color(0xFF45BD62) : const Color(0xFF12A150);
+  static Color get successSoft => _isDark ? const Color(0xFF1B3A27) : const Color(0xFFE3F6EB);
+  static Color get successBg => _isDark ? const Color(0xFF1A2E22) : const Color(0xFFF4FBF7);
+  static Color get successBorder => _isDark ? const Color(0xFF2A5A3B) : const Color(0xFFCBEBD8);
 
-  static Color get warning => _isDark ? const Color(0xFFFBBF24) : const Color(0xFFE08A00);
-  static Color get warningSoft => _isDark ? const Color(0xFF312512) : const Color(0xFFFFF2DB);
-  static Color get warningSoftStrong => _isDark ? const Color(0xFF3E2E14) : const Color(0xFFFFE6B8);
-  static Color get warningBorder => _isDark ? const Color(0xFF5A421B) : const Color(0xFFF6DDAA);
+  static Color get warning => _isDark ? const Color(0xFFF7B928) : const Color(0xFFE08A00);
+  static Color get warningSoft => _isDark ? const Color(0xFF3A3120) : const Color(0xFFFFF2DB);
+  static Color get warningSoftStrong => _isDark ? const Color(0xFF4A3E22) : const Color(0xFFFFE6B8);
+  static Color get warningBorder => _isDark ? const Color(0xFF5E4E27) : const Color(0xFFF6DDAA);
 
-  static Color get danger => _isDark ? const Color(0xFFF87171) : const Color(0xFFD93B3B);
-  static Color get dangerSoft => _isDark ? const Color(0xFF36191D) : const Color(0xFFFDE7E7);
+  static Color get danger => _isDark ? const Color(0xFFF3425F) : const Color(0xFFD93B3B);
+  static Color get dangerSoft => _isDark ? const Color(0xFF3A2025) : const Color(0xFFFDE7E7);
 
-  static Color get info => _isDark ? const Color(0xFF60A5FA) : const Color(0xFF2F6FED);
-  static Color get infoSoft => _isDark ? const Color(0xFF172A4A) : const Color(0xFFE5EDFD);
-  static Color get unreadBg => _isDark ? const Color(0xFF14243D) : const Color(0xFFF7FAFE);
-  static Color get unreadBorder => _isDark ? const Color(0xFF254570) : const Color(0xFFC9DDF2);
-  static Color get activeRowBg => _isDark ? const Color(0xFF152843) : const Color(0xFFF3F8FF);
+  static Color get info => _isDark ? const Color(0xFF2D88FF) : const Color(0xFF2F6FED);
+  static Color get infoSoft => _isDark ? const Color(0xFF263951) : const Color(0xFFE5EDFD);
+  static Color get unreadBg => _isDark ? const Color(0xFF1F2E42) : const Color(0xFFF7FAFE);
+  static Color get unreadBorder => _isDark ? const Color(0xFF2E4A6E) : const Color(0xFFC9DDF2);
+  static Color get activeRowBg => _isDark ? const Color(0xFF263951) : const Color(0xFFF3F8FF);
 
   static Color get flame => _isDark ? const Color(0xFFFB923C) : const Color(0xFFE8590C);
-  static Color get flameSoft => _isDark ? const Color(0xFF362013) : const Color(0xFFFFEDE0);
+  static Color get flameSoft => _isDark ? const Color(0xFF3A2A1E) : const Color(0xFFFFEDE0);
 }
 
 class AppRadius {
@@ -69,12 +69,12 @@ class AppTheme {
 
   static ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0B111E) : const Color(0xFFF4F7FB);
-    final surface = isDark ? const Color(0xFF141D2E) : const Color(0xFFFFFFFF);
-    final border = isDark ? const Color(0xFF283752) : const Color(0xFFE1E8F0);
-    final text = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0B1B2E);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF5B6B7F);
-    final primary = isDark ? const Color(0xFF4DA3FF) : const Color(0xFF0057A3);
+    final bg = isDark ? const Color(0xFF18191A) : const Color(0xFFF4F7FB);
+    final surface = isDark ? const Color(0xFF242526) : const Color(0xFFFFFFFF);
+    final border = isDark ? const Color(0xFF3E4042) : const Color(0xFFE1E8F0);
+    final text = isDark ? const Color(0xFFE4E6EB) : const Color(0xFF0B1B2E);
+    final textMuted = isDark ? const Color(0xFFB0B3B8) : const Color(0xFF5B6B7F);
+    final primary = isDark ? const Color(0xFF2D88FF) : const Color(0xFF0057A3);
 
     final baseTextTheme = GoogleFonts.outfitTextTheme(
       isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme,
@@ -111,7 +111,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
+        backgroundColor: isDark ? const Color(0xFF3A3B3C) : const Color(0xFF0F172A),
         contentTextStyle: GoogleFonts.outfit(
           fontSize: 13.5,
           color: Colors.white,

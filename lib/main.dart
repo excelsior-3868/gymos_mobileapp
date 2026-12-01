@@ -225,7 +225,9 @@ class _AuthGateState extends State<AuthGate> with TickerProviderStateMixin {
       _prefetchedSignedInData = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        Provider.of<GymProvider>(context, listen: false).fetchAll();
+        final gym = Provider.of<GymProvider>(context, listen: false);
+        // Login already prefetched Home data; don't load everything a second time.
+        if (gym.me == null && !gym.isLoadingMe) gym.fetchAll();
       });
     }
     if (auth.isReady && _splashMinElapsed && !_transitionStarted) {

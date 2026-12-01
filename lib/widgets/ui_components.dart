@@ -427,6 +427,8 @@ class SectionHeader extends StatelessWidget {
   final IconData? icon;
   final String? action;
   final VoidCallback? onAction;
+  /// Optional widget shown right after the title (e.g. an info icon).
+  final Widget? titleTrailing;
 
   const SectionHeader({
     super.key,
@@ -434,6 +436,7 @@ class SectionHeader extends StatelessWidget {
     this.icon,
     this.action,
     this.onAction,
+    this.titleTrailing,
   });
 
   @override
@@ -457,6 +460,10 @@ class SectionHeader extends StatelessWidget {
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 18),
                 ),
               ),
+              if (titleTrailing != null) ...[
+                const SizedBox(width: 4),
+                titleTrailing!,
+              ],
             ],
           ),
         ),

@@ -290,6 +290,7 @@ class LeaderboardEntry {
   final String fullName;
   final String registrationNumber;
   final String? photoUrl;
+  final int score;
   final int visits;
   final int streak;
   final bool isCurrentMember;
@@ -299,6 +300,7 @@ class LeaderboardEntry {
     required this.fullName,
     required this.registrationNumber,
     this.photoUrl,
+    this.score = 0,
     required this.visits,
     required this.streak,
     required this.isCurrentMember,
@@ -310,6 +312,7 @@ class LeaderboardEntry {
       fullName: json['fullName']?.toString() ?? 'Member',
       registrationNumber: json['registrationNumber']?.toString() ?? '',
       photoUrl: json['photoUrl']?.toString(),
+      score: json['score'] == null ? 0 : _asInt(json['score']),
       visits: _asInt(json['visits'] ?? json['thisMonth']),
       streak: _asInt(json['streak']),
       isCurrentMember: json['isCurrentMember'] == true,
@@ -322,6 +325,7 @@ class LeaderboardResponse {
   final bool optedIn;
   final int? myRank;
   final int myVisits;
+  final int myScore;
   final List<LeaderboardEntry> entries;
 
   const LeaderboardResponse({
@@ -329,6 +333,7 @@ class LeaderboardResponse {
     required this.optedIn,
     this.myRank,
     required this.myVisits,
+    this.myScore = 0,
     required this.entries,
   });
 
@@ -349,6 +354,7 @@ class LeaderboardResponse {
       optedIn: json['optedIn'] != false,
       myRank: json['myRank'] == null ? null : _asInt(json['myRank']),
       myVisits: _asInt(json['myVisits']),
+      myScore: json['myScore'] == null ? 0 : _asInt(json['myScore']),
       entries: list,
     );
   }

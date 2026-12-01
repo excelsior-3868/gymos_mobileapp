@@ -387,3 +387,183 @@ class UpcomingFreezeBanner extends StatelessWidget {
     );
   }
 }
+
+String _plural(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
+
+/// "1 visit" / "5 visits".
+String visitsLabel(int n) => _plural(n, 'visit');
+
+/// One row of the monthly leaderboard. Rank and order are shown exactly as
+/// sent by the backend (no client-side sorting or rank computation).
+class LeaderboardRow extends StatelessWidget {
+  final LeaderboardEntry entry;
+  final bool showDivider;
+
+  const LeaderboardRow({super.key, required this.entry, this.showDivider = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final rank = entry.rank;
+    final medal = rank == 1
+        ? '🥇'
+        : rank == 2
+            ? '🥈'
+            : rank == 3
+                ? '🥉'
+                : '#$rank';
+    final subtitle = [
+      if (entry.streak > 1) '🔥 ${entry.streak} day streak',
+      visitsLabel(entry.visits),
+    ].join(' · ');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: entry.isCurrentMember ? AppColors.primarySoft.withValues(alpha: 0.45) : null,
+        border: showDivider ? Border(top: BorderSide(color: AppColors.border, width: 0.8)) : null,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 30,
+            child: Text(
+              medal,
+              style: TextStyle(
+                fontSize: rank <= 3 ? 18 : 13,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+          AppAvatar(name: entry.fullName, uri: entry.photoUrl, size: 36),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.isCurrentMember ? '${entry.fullName} (You)' : entry.fullName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+          AppBadge(
+            text: '${entry.score} pts',
+            tone: rank == 1 ? BadgeTone.warning : BadgeTone.info,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Small info icon that opens the "How points work" sheet.
+class LeaderboardInfoButton extends StatelessWidget {
+  const LeaderboardInfoButton({super.key});
+
+  static Future<void> showSheet(BuildContext context) {
+    HapticFeedback.selectionClick();
+    return showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+      ),
+      builder: (_) => const _HowPointsWorkSheet(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: () => showSheet(context),
+      tooltip: 'How points work',
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      icon: Icon(Icons.info_outline_rounded, size: 18, color: AppColors.textMuted),
+    );
+  }
+}
+
+class _HowPointsWorkSheet extends StatelessWidget {
+  const _HowPointsWorkSheet();
+
+  Widget _line(String text, {bool sub = false}) => Padding(
+        padding: EdgeInsets.only(bottom: 8, left: sub ? 18 : 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Icon(
+                sub ? Icons.subdirectory_arrow_right_rounded : Icons.circle,
+                size: sub ? 14 : 6,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.text),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'How points work',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.text),
+            ),
+            const SizedBox(height: 14),
+            _line('10 pts for each day you visit this month'),
+            _line('50 pts for renewing on time this month'),
+            _line('or 20 pts for staying active with no dues', sub: true),
+            _line('40 pts for each friend you refer this month'),
+            const SizedBox(height: 6),
+            Text(
+              'Ties go to more visit days, then the longer streak. The #1 at month end is the FitMaxim Member of the Month.',
+              style: TextStyle(fontSize: 13, height: 1.45, color: AppColors.textMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -94,7 +94,8 @@ class _MainNavigationState extends State<MainNavigation> {
     if (auth.spotlightShownThisSession) return;
 
     final gym = Provider.of<GymProvider>(context, listen: false);
-    await gym.fetchNoticeboard();
+    // Login/startup already loaded the noticeboard; refetching here re-renders Home.
+    if (gym.noticeboard == null) await gym.fetchNoticeboard();
     if (!mounted || auth.spotlightShownThisSession) return;
 
     final todayMotm = gym.memberOfTheMonth; // non-null only if published today

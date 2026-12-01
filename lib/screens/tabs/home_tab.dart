@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -174,12 +175,6 @@ class HomeTab extends StatelessWidget {
     Theme.of(context);
     final gym = Provider.of<GymProvider>(context);
 
-    if (gym.isLoadingMe && gym.me == null) {
-      return const Scaffold(
-        body: LoadingBlock(),
-      );
-    }
-
     if (gym.meError != null && gym.me == null) {
       return Scaffold(
         body: ErrorStateView(
@@ -191,8 +186,11 @@ class HomeTab extends StatelessWidget {
 
     final me = gym.me;
     if (me == null) {
-      return const Scaffold(
-        body: LoadingBlock(),
+      // Single, stable loader (same widget for "loading" and "not started yet")
+      // that only appears if loading takes noticeable time.
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        body: const _DelayedLoader(),
       );
     }
 
@@ -1215,7 +1213,7 @@ class _TopThreeLeaderboardState extends State<_TopThreeLeaderboard> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final gym = context.read<GymProvider>();
-      if (gym.leaderboard == null && !gym.isLoadingLeaderboard) {
+      if (gym.leaderboard == null && !gym.isLoadingLeaderboard && !gym.leaderboardAttempted) {
         gym.fetchLeaderboard();
       }
     });
@@ -1228,7 +1226,6 @@ class _TopThreeLeaderboardState extends State<_TopThreeLeaderboard> {
     final top = (lb?.entries ?? const <LeaderboardEntry>[]).take(3).toList();
     if (top.isEmpty) return const SizedBox.shrink();
 
-    const medals = ['🥇', '🥈', '🥉'];
     // Short month ("Nov 2026") so the title fits beside "Show all".
     DateTime monthDate = DateTime.now();
     if (lb != null && lb.monthLabel.isNotEmpty) {
@@ -1242,8 +1239,9 @@ class _TopThreeLeaderboardState extends State<_TopThreeLeaderboard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
-          title: 'Monthly leaderboard · $monthName',
+          title: 'Leaderboard · $monthName',
           icon: Icons.leaderboard_outlined,
+          titleTrailing: const LeaderboardInfoButton(),
           action: 'Show all',
           onAction: widget.onShowAll,
         ),
@@ -1254,61 +1252,50 @@ class _TopThreeLeaderboardState extends State<_TopThreeLeaderboard> {
           child: Column(
             children: [
               for (var i = 0; i < top.length; i++)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: top[i].isCurrentMember
-                        ? AppColors.primarySoft.withValues(alpha: 0.45)
-                        : null,
-                    border: i > 0
-                        ? Border(top: BorderSide(color: AppColors.border, width: 0.8))
-                        : null,
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 30,
-                        child: Text(
-                          i < medals.length ? medals[i] : '#${top[i].rank}',
-                          style: const TextStyle(fontSize: 18),
-                        ),
-                      ),
-                      AppAvatar(name: top[i].fullName, uri: top[i].photoUrl, size: 36),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              top[i].isCurrentMember ? '${top[i].fullName} (You)' : top[i].fullName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.text,
-                              ),
-                            ),
-                            if (top[i].streak > 0)
-                              Text(
-                                '🔥 ${top[i].streak} day streak',
-                                style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-                              ),
-                          ],
-                        ),
-                      ),
-                      AppBadge(
-                        text: '${top[i].visits} visits',
-                        tone: i == 0 ? BadgeTone.warning : BadgeTone.info,
-                      ),
-                    ],
-                  ),
-                ),
+                LeaderboardRow(entry: top[i], showDivider: i > 0),
             ],
           ),
         ),
         const SizedBox(height: 24),
       ],
+    );
+  }
+}
+
+
+/// Spinner that stays invisible for a short delay, then fades in, so quick
+/// handoffs (login → home) never flash a second spinner.
+class _DelayedLoader extends StatefulWidget {
+  const _DelayedLoader();
+
+  @override
+  State<_DelayedLoader> createState() => _DelayedLoaderState();
+}
+
+class _DelayedLoaderState extends State<_DelayedLoader> {
+  bool _show = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) setState(() => _show = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: _show ? 1 : 0,
+      duration: const Duration(milliseconds: 250),
+      child: const LoadingBlock(),
     );
   }
 }

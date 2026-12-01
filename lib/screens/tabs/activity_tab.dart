@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../providers/gym_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
+import '../../widgets/engagement_widgets.dart';
 import '../../widgets/ui_components.dart';
 
 class ActivityTab extends StatefulWidget {
@@ -420,6 +421,7 @@ class ActivityTabState extends State<ActivityTab> {
         SectionHeader(
           title: 'Monthly leaderboard · $monthName',
           icon: Icons.leaderboard_outlined,
+          titleTrailing: const LeaderboardInfoButton(),
         ),
         const SizedBox(height: 12),
 
@@ -479,21 +481,24 @@ class ActivityTabState extends State<ActivityTab> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      lb?.myRank != null
-                          ? 'Your rank: #${lb!.myRank}'
-                          : 'Your visits this month',
+                      lb?.myRank != null ? 'Your rank' : 'Your visits this month',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppColors.text,
                       ),
                     ),
-                    Text(
-                      '${lb != null && lb.myVisits > 0 ? lb.myVisits : thisMonth} visits · $streak day streak',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                    Flexible(
+                      child: Text(
+                        lb?.myRank != null
+                            ? '#${lb!.myRank} · ${lb.myScore} pts · ${visitsLabel(lb.myVisits)}'
+                            : '${visitsLabel(lb != null && lb.myVisits > 0 ? lb.myVisits : thisMonth)} · $streak day streak',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
                   ],
@@ -510,72 +515,10 @@ class ActivityTabState extends State<ActivityTab> {
           AppCard(
             padding: EdgeInsets.zero,
             child: Column(
-              children: lb.entries.asMap().entries.map((entry) {
-                final i = entry.key;
-                final row = entry.value;
-                final medal = row.rank == 1
-                    ? '🥇'
-                    : row.rank == 2
-                        ? '🥈'
-                        : row.rank == 3
-                            ? '🥉'
-                            : '#${row.rank}';
-
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: row.isCurrentMember
-                        ? AppColors.primarySoft.withValues(alpha: 0.45)
-                        : null,
-                    border: i > 0
-                        ? Border(top: BorderSide(color: AppColors.border, width: 0.8))
-                        : null,
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 30,
-                        child: Text(
-                          medal,
-                          style: TextStyle(
-                            fontSize: row.rank <= 3 ? 18 : 13,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ),
-                      AppAvatar(name: row.fullName, uri: row.photoUrl, size: 36),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              row.isCurrentMember ? '${row.fullName} (You)' : row.fullName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.text,
-                              ),
-                            ),
-                            if (row.streak > 0)
-                              Text(
-                                '🔥 ${row.streak} day streak',
-                                style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-                              ),
-                          ],
-                        ),
-                      ),
-                      AppBadge(
-                        text: '${row.visits} visits',
-                        tone: row.rank == 1 ? BadgeTone.warning : BadgeTone.info,
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+              children: [
+                for (var i = 0; i < lb.entries.length; i++)
+                  LeaderboardRow(entry: lb.entries[i], showDivider: i > 0),
+              ],
             ),
           )
         else

@@ -203,6 +203,7 @@ class GymProvider extends ChangeNotifier {
       fetchNoticeboard(),
       fetchFreezeRequests(),
       fetchFreezePolicy(),
+      fetchLeaderboard(),
     ]);
   }
 
@@ -212,7 +213,7 @@ class GymProvider extends ChangeNotifier {
   Future<void> prefetchHome() async {
     final allFuture = fetchAll();
     try {
-      await allFuture.timeout(const Duration(seconds: 4));
+      await allFuture.timeout(const Duration(seconds: 8));
     } catch (_) {
       // Remaining requests continue in the background.
     }
@@ -666,7 +667,11 @@ class GymProvider extends ChangeNotifier {
   static const String _keyLocalFeedback = 'gymos_local_feedback_cache';
   static const String _keyLocalReviews = 'gymos_local_reviews_cache';
 
+  bool _leaderboardAttempted = false;
+  bool get leaderboardAttempted => _leaderboardAttempted;
+
   Future<void> fetchLeaderboard() async {
+    _leaderboardAttempted = true;
     _isLoadingLeaderboard = true;
     notifyListeners();
     try {
@@ -854,6 +859,7 @@ class GymProvider extends ChangeNotifier {
     _freezeRequests = [];
     _freezePolicy = null;
     _leaderboard = null;
+    _leaderboardAttempted = false;
     _feedbackItems = [];
     _gymReviews = null;
     _noticeboard = null;
