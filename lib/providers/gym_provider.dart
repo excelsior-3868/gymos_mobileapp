@@ -189,9 +189,12 @@ class GymProvider extends ChangeNotifier {
     });
   }
 
+  Future<void>? _meFetch;
+
   Future<void> _runFetchAll() async {
+    final meFetch = _meFetch = fetchMe();
     await Future.wait([
-      fetchMe(),
+      meFetch,
       fetchAttendance(),
       fetchFitness(),
       fetchBilling(),
@@ -213,9 +216,19 @@ class GymProvider extends ChangeNotifier {
   Future<void> prefetchHome() async {
     final allFuture = fetchAll();
     try {
-      await allFuture.timeout(const Duration(seconds: 8));
+      // Home only needs the profile to render; the other sections fill in
+      // behind it. Waiting on all 13 requests made slow ones push Home to its
+      // own loader (a second spinner) after the Login button spinner.
+      await (_meFetch ?? allFuture).timeout(const Duration(seconds: 15));
     } catch (_) {
       // Remaining requests continue in the background.
+    }
+    // One quiet retry while the Login button spinner is still showing, so a
+    // transient failure doesn't surface later as Home's own loader.
+    if (_me == null && _meError != null) {
+      try {
+        await fetchMe().timeout(const Duration(seconds: 10));
+      } catch (_) {}
     }
   }
 
@@ -667,6 +680,193 @@ class GymProvider extends ChangeNotifier {
   static const String _keyLocalFeedback = 'gymos_local_feedback_cache';
   static const String _keyLocalReviews = 'gymos_local_reviews_cache';
 
+  // Exercise library (GET /portal/exercises), paged and filtered server-side.
+  // Entries reuse RoutineExercise so they open in the same demo sheet.
+  static const int _exercisePageSize = 30;
+  List<RoutineExercise> _exerciseLibrary = [];
+  List<String> _exerciseMuscleGroups = [];
+  bool _isLoadingExerciseLibrary = false;
+  bool _isLoadingMoreExercises = false;
+  bool _exerciseLibraryAttempted = false;
+  bool _exerciseLibraryFailed = false;
+  bool _exerciseHasMore = false;
+  int _exerciseTotal = 0;
+  int _exercisePage = 0;
+  String _exerciseSearch = '';
+  String? _exerciseMuscle;
+  int _exerciseRequestId = 0;
+
+  List<RoutineExercise> get exerciseLibrary => _exerciseLibrary;
+  List<String> get exerciseMuscleGroups => _exerciseMuscleGroups;
+  bool get isLoadingExerciseLibrary => _isLoadingExerciseLibrary;
+  bool get isLoadingMoreExercises => _isLoadingMoreExercises;
+  bool get exerciseLibraryAttempted => _exerciseLibraryAttempted;
+  bool get exerciseLibraryFailed => _exerciseLibraryFailed;
+  bool get exerciseHasMore => _exerciseHasMore;
+  int get exerciseTotal => _exerciseTotal;
+  String get exerciseSearch => _exerciseSearch;
+  String? get exerciseMuscle => _exerciseMuscle;
+
+  /// Loads page 1 for the given filters (replacing the list), or the next page
+  /// of the current filters when [loadMore] is true. Stale responses (the user
+  /// changed the filter meanwhile) are dropped.
+  Future<void> fetchExerciseLibrary({
+    String? search,
+    String? muscleGroup,
+    bool changeFilters = false,
+    bool loadMore = false,
+  }) async {
+    if (loadMore) {
+      if (!_exerciseHasMore || _isLoadingMoreExercises || _isLoadingExerciseLibrary) return;
+    } else if (changeFilters) {
+      _exerciseSearch = (search ?? '').trim();
+      _exerciseMuscle = muscleGroup;
+    }
+    final requestId = ++_exerciseRequestId;
+    final page = loadMore ? _exercisePage + 1 : 1;
+    _exerciseLibraryAttempted = true;
+    if (loadMore) {
+      _isLoadingMoreExercises = true;
+    } else {
+      _isLoadingExerciseLibrary = true;
+      _isLoadingMoreExercises = false;
+      _exerciseLibraryFailed = false;
+    }
+    notifyListeners();
+    try {
+      final query = <String, String>{
+        'page': '$page',
+        'limit': '$_exercisePageSize',
+        if (_exerciseSearch.isNotEmpty) 'search': _exerciseSearch,
+        'muscleGroup': ?_exerciseMuscle,
+      };
+      final res = await ApiService.get('/portal/exercises?${Uri(queryParameters: query).query}');
+      if (requestId != _exerciseRequestId) return;
+      if (res is Map) {
+        final raw = res['exercises'];
+        final items = raw is List
+            ? raw
+                .whereType<Map>()
+                .map((e) => RoutineExercise.fromJson(Map<String, dynamic>.from(e)))
+                .where((e) => e.name.trim().isNotEmpty)
+                .toList()
+            : <RoutineExercise>[];
+        _exerciseLibrary = loadMore ? [..._exerciseLibrary, ...items] : items;
+        _exercisePage = page;
+        _exerciseHasMore = res['hasMore'] == true;
+        _exerciseTotal = res['total'] is int ? res['total'] as int : _exerciseLibrary.length;
+        final groups = res['muscleGroups'];
+        if (groups is List) {
+          _exerciseMuscleGroups = groups.map((g) => g.toString()).toList();
+        }
+      }
+    } catch (_) {
+      if (requestId != _exerciseRequestId) return;
+      if (!loadMore) _exerciseLibraryFailed = true;
+    } finally {
+      if (requestId == _exerciseRequestId) {
+        _isLoadingExerciseLibrary = false;
+        _isLoadingMoreExercises = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  // Member-built plan (GET/PUT /portal/my-plan), kept apart from the trainer's plan.
+  WorkoutRoutine? _myPlan;
+  bool _isLoadingMyPlan = false;
+  bool _myPlanAttempted = false;
+  WorkoutRoutine? get myPlan => _myPlan;
+  bool get isLoadingMyPlan => _isLoadingMyPlan;
+  bool get myPlanAttempted => _myPlanAttempted;
+
+  bool get hasMyPlanExercises =>
+      _myPlan?.days.values.any((d) => !d.isRestDay && d.exercises.isNotEmpty) ?? false;
+
+  Future<void> fetchMyPlan() async {
+    _myPlanAttempted = true;
+    _isLoadingMyPlan = true;
+    notifyListeners();
+    try {
+      final res = await ApiService.get('/portal/my-plan');
+      if (res is Map) {
+        final plan = res['plan'];
+        final routine = plan is Map ? plan['routine'] : null;
+        _myPlan = routine is Map
+            ? WorkoutRoutine.fromJson(Map<String, dynamic>.from(routine))
+            : null;
+      }
+    } catch (_) {
+      // Keep the current plan if the endpoint is unavailable.
+    } finally {
+      _isLoadingMyPlan = false;
+      notifyListeners();
+    }
+  }
+
+  /// Applies [change] to a copy of the member's routine, saves it, and rolls
+  /// back (rethrowing) if the server rejects it.
+  Future<void> _updateMyPlan(void Function(Map<String, RoutineDay> days) change) async {
+    final previous = _myPlan;
+    final days = Map<String, RoutineDay>.from(previous?.days ?? {});
+    change(days);
+    days.removeWhere((_, d) => d.exercises.isEmpty);
+    final next = WorkoutRoutine(version: previous?.version ?? 1, days: days);
+    _myPlan = days.isEmpty ? null : next;
+    notifyListeners();
+    try {
+      if (days.isEmpty) {
+        await ApiService.delete('/portal/my-plan');
+      } else {
+        final res = await ApiService.put('/portal/my-plan', body: {'routine': next.toJson()});
+        // The server returns the saved plan with library media/demo links filled in.
+        final routine = res is Map && res['plan'] is Map ? (res['plan'] as Map)['routine'] : null;
+        if (routine is Map) {
+          _myPlan = WorkoutRoutine.fromJson(Map<String, dynamic>.from(routine));
+          notifyListeners();
+        }
+      }
+    } catch (e) {
+      _myPlan = previous;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> addToMyPlan(List<String> dayKeys, RoutineExercise exercise) {
+    return _updateMyPlan((days) {
+      for (final key in dayKeys) {
+        final day = days[key];
+        final list = [...?day?.exercises];
+        final dup = list.any((e) =>
+            (exercise.exerciseId != null && e.exerciseId == exercise.exerciseId) ||
+            e.name.toLowerCase() == exercise.name.toLowerCase());
+        if (!dup) list.add(exercise);
+        days[key] = RoutineDay(isRestDay: false, label: day?.label ?? '', exercises: list);
+      }
+    });
+  }
+
+  Future<void> updateMyPlanExercise(String dayKey, int index, RoutineExercise exercise) {
+    return _updateMyPlan((days) {
+      final day = days[dayKey];
+      if (day == null || index < 0 || index >= day.exercises.length) return;
+      final list = [...day.exercises]..[index] = exercise;
+      days[dayKey] = RoutineDay(isRestDay: false, label: day.label, exercises: list);
+    });
+  }
+
+  Future<void> removeFromMyPlan(String dayKey, int index) {
+    return _updateMyPlan((days) {
+      final day = days[dayKey];
+      if (day == null || index < 0 || index >= day.exercises.length) return;
+      final list = [...day.exercises]..removeAt(index);
+      days[dayKey] = RoutineDay(isRestDay: false, label: day.label, exercises: list);
+    });
+  }
+
+  Future<void> clearMyPlan() => _updateMyPlan((days) => days.clear());
+
   bool _leaderboardAttempted = false;
   bool get leaderboardAttempted => _leaderboardAttempted;
 
@@ -860,6 +1060,18 @@ class GymProvider extends ChangeNotifier {
     _freezePolicy = null;
     _leaderboard = null;
     _leaderboardAttempted = false;
+    _myPlan = null;
+    _myPlanAttempted = false;
+    _exerciseLibrary = [];
+    _exerciseMuscleGroups = [];
+    _exerciseLibraryAttempted = false;
+    _exerciseLibraryFailed = false;
+    _exerciseHasMore = false;
+    _exerciseTotal = 0;
+    _exercisePage = 0;
+    _exerciseSearch = '';
+    _exerciseMuscle = null;
+    _exerciseRequestId++;
     _feedbackItems = [];
     _gymReviews = null;
     _noticeboard = null;

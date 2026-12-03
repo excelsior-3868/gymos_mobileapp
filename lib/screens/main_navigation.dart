@@ -31,7 +31,6 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
   bool _checkedBiometricPrompt = false;
-  final GlobalKey<ActivityTabState> _activityKey = GlobalKey<ActivityTabState>();
 
   @override
   void initState() {
@@ -39,7 +38,9 @@ class _MainNavigationState extends State<MainNavigation> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final gym = Provider.of<GymProvider>(context, listen: false);
-      if (gym.me == null && !gym.isLoadingMe) {
+      // Skip when a load already failed: Home shows an error with Retry, and an
+      // automatic refetch here would pop up a second full-screen spinner.
+      if (gym.me == null && !gym.isLoadingMe && gym.meError == null) {
         gym.fetchAll();
       }
       _runLoginPrompts();
@@ -172,10 +173,10 @@ class _MainNavigationState extends State<MainNavigation> {
       HomeTab(
         onNavigateToTrain: () => _onTabSelected(1),
         onNavigateToOffers: () => _onTabSelected(2),
-        onNavigateToLeaderboard: () {
-          _activityKey.currentState?.showBadges();
-          _onTabSelected(3);
-        },
+        onNavigateToLeaderboard: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const EmployeeOfTheMonthScreen()),
+        ),
         onNavigateToProfile: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const ProfileScreen()),
@@ -183,7 +184,7 @@ class _MainNavigationState extends State<MainNavigation> {
       ),
       const TrainTab(),
       const OffersTab(),
-      ActivityTab(key: _activityKey),
+      const ActivityTab(),
       const MenuTab(),
     ];
 

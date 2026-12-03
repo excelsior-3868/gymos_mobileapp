@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/exercise_guide.dart';
 import '../../utils/format.dart';
 import '../../widgets/exercise_media_widgets.dart';
+import '../../widgets/my_plan_sheets.dart';
 import '../../widgets/ui_components.dart';
 import '../sub_screens/workout_timer_screen.dart';
 
@@ -21,6 +23,7 @@ class TrainTab extends StatefulWidget {
 
 class _TrainTabState extends State<TrainTab> {
   String _mode = 'workout';
+  String _planSource = 'trainer'; // 'trainer' | 'mine'
   late String _selectedDay;
   Map<String, bool> _completedExercises = {};
   int? _todaySessionSeconds;
@@ -40,6 +43,11 @@ class _TrainTabState extends State<TrainTab> {
     super.initState();
     _selectedDay = AppFormat.todayWeekday();
     _loadChecklist();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final gym = context.read<GymProvider>();
+      if (!gym.myPlanAttempted && !gym.isLoadingMyPlan) gym.fetchMyPlan();
+    });
   }
 
   String _getChecklistKey(String? planId) {
@@ -50,9 +58,17 @@ class _TrainTabState extends State<TrainTab> {
     return 'workout_duration_${planId ?? "unknown"}_${AppFormat.todayKey()}';
   }
 
-  Future<void> _loadChecklist() async {
+  static const _myPlanId = 'my-plan';
+
+  Future<void> _loadChecklist({String? planId, bool reset = false}) async {
     final gym = Provider.of<GymProvider>(context, listen: false);
-    final planId = gym.fitness?.workout?.id;
+    planId ??= gym.fitness?.workout?.id;
+    if (reset) {
+      setState(() {
+        _completedExercises = {};
+        _todaySessionSeconds = null;
+      });
+    }
     final key = _getChecklistKey(planId);
     final saved = await StorageService.getString(key);
     final savedDuration = await StorageService.getString(_getSessionDurationKey(planId));
@@ -169,7 +185,7 @@ class _TrainTabState extends State<TrainTab> {
       backgroundColor: AppColors.bg,
       body: RefreshIndicator(
         color: AppColors.primary,
-        onRefresh: () => gym.fetchFitness(),
+        onRefresh: () => Future.wait([gym.fetchFitness(), gym.fetchMyPlan()]),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, topPadding + 16, 16, bottomPadding + 24),
@@ -182,9 +198,18 @@ class _TrainTabState extends State<TrainTab> {
                 options: const [
                   (value: 'workout', label: 'Workout plan', icon: Icons.fitness_center),
                   (value: 'diet', label: 'Diet plan', icon: Icons.restaurant_menu),
+                  (value: 'library', label: 'Exercise Library', icon: Icons.menu_book_outlined),
                 ],
                 selected: _mode,
-                onSelected: (val) => setState(() => _mode = val),
+                onSelected: (val) {
+                  setState(() => _mode = val);
+                  if (val == 'library') {
+                    final gym = Provider.of<GymProvider>(context, listen: false);
+                    if (!gym.exerciseLibraryAttempted && !gym.isLoadingExerciseLibrary) {
+                      gym.fetchExerciseLibrary(changeFilters: true);
+                    }
+                  }
+                },
               ),
               const SizedBox(height: 20),
 
@@ -192,17 +217,93 @@ class _TrainTabState extends State<TrainTab> {
                 child: _mode == 'workout'
                     ? KeyedSubtree(
                         key: const ValueKey('train_workout'),
-                        child: _buildWorkoutView(workout, routine, todayDayKey),
+                        child: _buildWorkoutTab(gym, workout, routine, todayDayKey),
                       )
-                    : KeyedSubtree(
-                        key: const ValueKey('train_diet'),
-                        child: _buildDietView(diet),
-                      ),
+                    : _mode == 'diet'
+                        ? KeyedSubtree(
+                            key: const ValueKey('train_diet'),
+                            child: _buildDietView(diet),
+                          )
+                        : const KeyedSubtree(
+                            key: ValueKey('train_library'),
+                            child: _ExerciseLibraryView(),
+                          ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildWorkoutTab(GymProvider gym, WorkoutPlan? workout, WorkoutRoutine? routine, String todayDayKey) {
+    final mine = _planSource == 'mine';
+    Widget content;
+    if (!mine) {
+      content = _buildWorkoutView(workout, routine, todayDayKey);
+    } else if (!gym.hasMyPlanExercises) {
+      content = AppCard(
+        child: Column(
+          children: [
+            const EmptyStateView(
+              icon: Icons.edit_calendar_outlined,
+              title: 'Build your own plan',
+              message: 'Pick exercises from the Exercise Library and add them to the days you want to train.',
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: () {
+                setState(() => _mode = 'library');
+                if (!gym.exerciseLibraryAttempted && !gym.isLoadingExerciseLibrary) {
+                  gym.fetchExerciseLibrary(changeFilters: true);
+                }
+              },
+              icon: const Icon(Icons.menu_book_outlined),
+              label: const Text('Browse Exercise Library'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      final mineRoutine = gym.myPlan;
+      final plan = WorkoutPlan(
+        id: _myPlanId,
+        name: 'My plan',
+        description: 'Built by you from the Exercise Library',
+        routine: mineRoutine,
+      );
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildWorkoutView(plan, mineRoutine, todayDayKey),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => EditMyPlanDaySheet.show(context, _selectedDay),
+            icon: const Icon(Icons.edit_outlined),
+            label: Text('Edit ${AppFormat.titleCase(_selectedDay)}'),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedPicker<String>(
+          options: const [
+            (value: 'trainer', label: 'Trainer plan', icon: Icons.assignment_ind_outlined),
+            (value: 'mine', label: 'My plan', icon: Icons.person_outline),
+          ],
+          selected: _planSource,
+          onSelected: (v) {
+            if (v == _planSource) return;
+            setState(() => _planSource = v);
+            _loadChecklist(planId: v == 'mine' ? _myPlanId : null, reset: true);
+          },
+        ),
+        const SizedBox(height: 16),
+        content,
+      ],
     );
   }
 
@@ -1002,6 +1103,183 @@ class _TrainTabState extends State<TrainTab> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Searchable exercise library, filtered by muscle group. Tapping an entry
+/// opens the same demo sheet used for routine exercises.
+class _ExerciseLibraryView extends StatefulWidget {
+  const _ExerciseLibraryView();
+
+  @override
+  State<_ExerciseLibraryView> createState() => _ExerciseLibraryViewState();
+}
+
+class _ExerciseLibraryViewState extends State<_ExerciseLibraryView> {
+  final _searchController = TextEditingController();
+  Timer? _debounce;
+  String? _muscle;
+
+  @override
+  void initState() {
+    super.initState();
+    // The tab is rebuilt when switching modes; restore the filters the
+    // provider's list was loaded with so the UI and the list agree.
+    final gym = context.read<GymProvider>();
+    _searchController.text = gym.exerciseSearch;
+    _muscle = gym.exerciseMuscle;
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _reload() {
+    context.read<GymProvider>().fetchExerciseLibrary(
+          search: _searchController.text,
+          muscleGroup: _muscle,
+          changeFilters: true,
+        );
+  }
+
+  void _onSearchChanged(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), _reload);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gym = context.watch<GymProvider>();
+    final items = gym.exerciseLibrary;
+    final filtering = _searchController.text.trim().isNotEmpty || _muscle != null;
+    final groups = gym.exerciseMuscleGroups;
+
+    Widget body;
+    if (gym.isLoadingExerciseLibrary && items.isEmpty) {
+      body = const LoadingBlock();
+    } else if (gym.exerciseLibraryFailed && items.isEmpty) {
+      body = AppCard(
+        child: ErrorStateView(
+          message: 'Could not load the exercise library.',
+          onRetry: _reload,
+        ),
+      );
+    } else if (items.isEmpty) {
+      body = AppCard(
+        child: EmptyStateView(
+          icon: filtering ? Icons.search_off : Icons.menu_book_outlined,
+          title: filtering ? 'No matches' : 'No exercises yet',
+          message: filtering
+              ? 'Try a different name or muscle group.'
+              : 'Exercises will appear here once your gym adds them.',
+        ),
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final ex in items) ...[
+            AppCard(
+              onTap: () => ExerciseDemoSheet.show(context, ex),
+              child: Row(
+                children: [
+                  IconBubble(
+                    name: Icons.fitness_center,
+                    color: AppColors.primary,
+                    bg: AppColors.primarySoft,
+                    size: 40,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ex.name,
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text),
+                        ),
+                        if (ex.muscleGroup != null)
+                          Text(ex.muscleGroup!, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Add to My plan',
+                    onPressed: () => AddToMyPlanSheet.show(context, ex),
+                    icon: Icon(Icons.add_circle_outline, color: AppColors.primary),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (gym.isLoadingMoreExercises)
+            const LoadingBlock()
+          else if (gym.exerciseHasMore)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: OutlinedButton(
+                onPressed: () => gym.fetchExerciseLibrary(loadMore: true),
+                child: Text('Load more (${gym.exerciseTotal - items.length} left)'),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _searchController,
+          onChanged: _onSearchChanged,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: 'Search exercises',
+            prefixIcon: const Icon(Icons.search),
+            filled: true,
+            fillColor: AppColors.surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(color: AppColors.border),
+            ),
+          ),
+        ),
+        if (groups.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final m in <String?>[null, ...groups]) ...[
+                  ChoiceChip(
+                    label: Text(m ?? 'All'),
+                    selected: _muscle == m,
+                    onSelected: (_) {
+                      setState(() => _muscle = m);
+                      _debounce?.cancel();
+                      _reload();
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        body,
+      ],
     );
   }
 }

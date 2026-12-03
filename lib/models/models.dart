@@ -519,6 +519,32 @@ class RoutineExercise {
     this.media = const [],
   });
 
+  RoutineExercise copyWith({int? sets, String? reps, int? restSeconds, String? notes}) {
+    return RoutineExercise(
+      exerciseId: exerciseId,
+      name: name,
+      sets: sets ?? this.sets,
+      reps: reps ?? this.reps,
+      restSeconds: restSeconds ?? this.restSeconds,
+      notes: notes ?? this.notes,
+      muscleGroup: muscleGroup,
+      demoUrl: demoUrl,
+      media: media,
+    );
+  }
+
+  /// Payload for the member's own plan. Media is not sent; the server
+  /// resolves it from [exerciseId].
+  Map<String, dynamic> toJson() => {
+        if (exerciseId != null) 'exerciseId': exerciseId,
+        'name': name,
+        'sets': sets,
+        'reps': reps,
+        'restSeconds': restSeconds,
+        'notes': notes,
+        if (muscleGroup != null) 'muscleGroup': muscleGroup,
+      };
+
   List<ExerciseMedia> get images =>
       media.where((m) => m.type == ExerciseMediaType.image).toList();
 
@@ -565,6 +591,12 @@ class RoutineDay {
     required this.exercises,
   });
 
+  Map<String, dynamic> toJson() => {
+        'isRestDay': isRestDay,
+        'label': label,
+        'exercises': exercises.map((e) => e.toJson()).toList(),
+      };
+
   factory RoutineDay.fromJson(Map<String, dynamic> json) {
     return RoutineDay(
       isRestDay: json['isRestDay'] == true,
@@ -579,6 +611,11 @@ class WorkoutRoutine {
   final Map<String, RoutineDay> days;
 
   WorkoutRoutine({required this.version, required this.days});
+
+  Map<String, dynamic> toJson() => {
+        'version': version,
+        'days': days.map((k, v) => MapEntry(k, v.toJson())),
+      };
 
   factory WorkoutRoutine.fromJson(Map<String, dynamic> json) {
     final rawDays = json['days'] as Map<String, dynamic>? ?? {};

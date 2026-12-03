@@ -227,7 +227,7 @@ class _AuthGateState extends State<AuthGate> with TickerProviderStateMixin {
         if (!mounted) return;
         final gym = Provider.of<GymProvider>(context, listen: false);
         // Login already prefetched Home data; don't load everything a second time.
-        if (gym.me == null && !gym.isLoadingMe) gym.fetchAll();
+        if (gym.me == null && !gym.isLoadingMe && gym.meError == null) gym.fetchAll();
       });
     }
     if (auth.isReady && _splashMinElapsed && !_transitionStarted) {
@@ -341,6 +341,11 @@ class _AuthGateState extends State<AuthGate> with TickerProviderStateMixin {
               transitionBuilder: (child, animation) {
                 final isIncoming = child.key == destination!.key;
                 if (!isIncoming) {
+                  // The login screen still shows its button spinner while it fades
+                  // out; drop it instantly so it never overlaps the Home screen.
+                  if (child.key == const ValueKey('login')) {
+                    return const SizedBox.shrink();
+                  }
                   final outScale = Tween<double>(begin: 0.96, end: 1.0).animate(animation);
                   final outSlide = Tween<Offset>(
                     begin: const Offset(0, -0.02),

@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../models/models.dart';
 import '../../providers/gym_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
-import '../../widgets/engagement_widgets.dart';
 import '../../widgets/ui_components.dart';
 
 class ActivityTab extends StatefulWidget {
@@ -17,12 +15,6 @@ class ActivityTab extends StatefulWidget {
 }
 
 class ActivityTabState extends State<ActivityTab> {
-  String _subTab = 'checkins';
-
-  /// Switches to the "Badges & Rank" sub-tab (used by the Home leaderboard "Show all" link).
-  void showBadges() {
-    if (_subTab != 'badges') setState(() => _subTab = 'badges');
-  }
   late DateTime _displayedMonth;
   late DateTime _currentMonth;
 
@@ -32,9 +24,6 @@ class ActivityTabState extends State<ActivityTab> {
     final today = DateTime.parse('${AppFormat.todayKey()}T00:00:00Z');
     _currentMonth = DateTime.utc(today.year, today.month, 1);
     _displayedMonth = _currentMonth;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<GymProvider>().fetchLeaderboard();
-    });
   }
 
   bool get _canGoNext =>
@@ -271,32 +260,17 @@ class ActivityTabState extends State<ActivityTab> {
       backgroundColor: AppColors.bg,
       body: RefreshIndicator(
         color: AppColors.primary,
-        onRefresh: () => Future.wait([
-          gym.fetchAttendance(),
-          gym.fetchLeaderboard(),
-        ]),
+        onRefresh: () => gym.fetchAttendance(),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, topPadding + 16, 16, bottomPadding + 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ScreenTitle(title: 'Check-ins', subtitle: 'Your gym visits, badges & leaderboard'),
+              const ScreenTitle(title: 'Check-ins', subtitle: 'Your gym visits & streak'),
               const SizedBox(height: 14),
 
-              SegmentedPicker<String>(
-                options: const [
-                  (value: 'checkins', label: 'Calendar & logs', icon: Icons.calendar_month_outlined),
-                  (value: 'badges', label: 'Badges & Rank', icon: Icons.emoji_events_outlined),
-                ],
-                selected: _subTab,
-                onSelected: (v) => setState(() => _subTab = v),
-              ),
-              const SizedBox(height: 16),
-
-              if (_subTab == 'badges')
-                _buildBadgesAndLeaderboard(gym, attendance)
-              else ...[
+              ...[
                 // Stat Tiles
                 Row(
                   children: [
@@ -404,132 +378,6 @@ class ActivityTabState extends State<ActivityTab> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildBadgesAndLeaderboard(GymProvider gym, AttendanceResponse? attendance) {
-    final streak = attendance?.streak ?? 0;
-    final thisMonth = attendance?.thisMonth ?? 0;
-    final lb = gym.leaderboard;
-    final monthName = (lb != null && lb.monthLabel.isNotEmpty)
-        ? lb.monthLabel
-        : DateFormat('MMMM yyyy').format(_currentMonth);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          title: 'Monthly leaderboard · $monthName',
-          icon: Icons.leaderboard_outlined,
-          titleTrailing: const LeaderboardInfoButton(),
-        ),
-        const SizedBox(height: 12),
-
-        // Opt-in toggle + Member of the Month motivation card
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const IconBubble(
-                    name: Icons.emoji_events_outlined,
-                    color: Color(0xFFB7791F),
-                    bg: Color(0xFFFFF4D6),
-                    size: 40,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Member of the Month Race',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.text,
-                          ),
-                        ),
-                        Text(
-                          gym.leaderboardOptIn
-                              ? 'Your visits are visible on the gym leaderboard'
-                              : 'Hidden from public leaderboard',
-                          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch.adaptive(
-                    value: gym.leaderboardOptIn,
-                    activeTrackColor: AppColors.primary,
-                    onChanged: (v) {
-                      HapticFeedback.selectionClick();
-                      gym.setLeaderboardOptIn(v);
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceAlt,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      lb?.myRank != null ? 'Your rank' : 'Your visits this month',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        lb?.myRank != null
-                            ? '#${lb!.myRank} · ${lb.myScore} pts · ${visitsLabel(lb.myVisits)}'
-                            : '${visitsLabel(lb != null && lb.myVisits > 0 ? lb.myVisits : thisMonth)} · $streak day streak',
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        if (gym.isLoadingLeaderboard && lb == null)
-          const LoadingBlock()
-        else if (lb != null && lb.entries.isNotEmpty)
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < lb.entries.length; i++)
-                  LeaderboardRow(entry: lb.entries[i], showDivider: i > 0),
-              ],
-            ),
-          )
-        else
-          const AppCard(
-            child: EmptyStateView(
-              icon: Icons.leaderboard_outlined,
-              title: 'Leaderboard updating',
-              message: 'Check in regularly & renew on time to climb the monthly rankings for Member of the Month!',
-            ),
-          ),
-      ],
     );
   }
 }
